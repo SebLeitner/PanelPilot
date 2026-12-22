@@ -30,7 +30,7 @@ Zeigt die Leiste **Gesperrt**, halte den Mauszeiger über das Panel. Der Hinweis
 
 ## Passwörter verwalten
 
-Schließe PanelPilot und starte **Passwoerter-verwalten.cmd** im selben Ordner. Der Helfer öffnet die [Firefox-Passwortverwaltung](https://support.mozilla.org/de/kb/verwalten-zugangsdaten-firefox-passwortverwaltung) des PanelPilot-Profils ohne WebDriver. Dort kannst du Einträge hinzufügen, ändern oder löschen. Schließe die Verwaltung mit **Alt+F4**, bevor du PanelPilot neu startest.
+Schließe PanelPilot und starte **Passwoerter-verwalten.cmd** im selben Ordner. Der Helfer öffnet die [Firefox-Passwortverwaltung](https://support.mozilla.org/de/kb/verwalten-zugangsdaten-firefox-passwortverwaltung) des PanelPilot-Profils ohne WebDriver. Beim ersten Start kann Firefox zunächst seine Einrichtungsseite mit den Optionen für Diagnosedaten zeigen. Danach kannst du Einträge hinzufügen, ändern oder löschen. Schließe die Verwaltung mit **Alt+F4**, bevor du PanelPilot neu startest.
 
 Die drei Schalter gelten gemeinsam für **alle Panels** dieses Programmordners. In bisherigen Konfigurationen bleiben die Passwortfunktionen aus, bis du sie aktivierst.
 

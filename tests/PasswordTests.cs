@@ -67,6 +67,14 @@ internal static class PasswordTests
     static void RemoveTestEntry(string root, string marker, Action<bool, string> check)
     {
         using var owner = new BrowserProfile(true, root);
+        // The standalone window has no WebDriver test defaults. Suppress the
+        // first-run modal only for this disposable fixture. Never click through
+        // a real user's privacy choices or enable telemetry for the test.
+        File.AppendAllText(Path.Combine(owner.Folder, "user.js"), Environment.NewLine + """
+            user_pref("browser.preonboarding.enabled", false);
+            user_pref("datareporting.policy.dataSubmissionEnabled", false);
+            user_pref("datareporting.healthreport.uploadEnabled", false);
+            """ + Environment.NewLine);
         // Restrict the manager's list to this run's randomly named dummy entry.
         var options = FirefoxHost.LaunchOptions(owner.Folder, true);
         options.ArgumentList[^1] = "about:logins?filter=" + marker;
@@ -106,11 +114,9 @@ internal static class PasswordTests
                     bool oneMatch = names.Any(name => name.Contains("1 of 1 password") || name.Contains("1 von 1 Passwort"));
                     var controls = labels.Where(item => item.Current.ControlType == ControlType.Button &&
                         !item.Current.IsOffscreen).Select(item => item.Current.Name);
-                    var known = names.Where(name => name is "No passwords saved" or "No passwords found" or
-                        "Passwords" or "1 password" or "Search Passwords" or "Logins matching search query");
-                    Status($"Manager title={page}, nodes={labels.Length}, local={loopback}, marker={own}, matched={oneMatch}, " +
-                        $"actions={string.Join(", ", controls)}, labels={string.Join(", ", known)}");
-                    if (!page || !(oneMatch || (own && loopback))) return false;
+                    Status($"Manager title={page}, local={loopback}, marker={own}, matched={oneMatch}, " +
+                        $"actions={string.Join(", ", controls)}");
+                    if (!page || !loopback || !(oneMatch || own)) return false;
                     dialog = foreground;
                     return true;
                 }
