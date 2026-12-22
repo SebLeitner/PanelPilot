@@ -18,6 +18,12 @@ internal static class Tests
         {
             if (args is ["--package", var output])
                 PackageTest.Run(output, Check);
+            else if (args is ["--without-sdk"])
+            {
+                using var clock = new SimConnectClock();
+                Check(clock.Poll(0) is { Status: "SimConnect.dll fehlt", Utc: "--:--:--", Local: "--:--:--" },
+                    "missing optional library leaves both simulator clocks blank");
+            }
             else if (args.Contains("--firefox"))
             {
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -161,7 +167,7 @@ internal static class Tests
                     Eval(3, "document.getElementById('simLocal').textContent") == "09:02:03",
                     "native simulator samples reach both fields in the Firefox clock");
                 Check(Eval(3, "document.querySelector('#simStatus').textContent") == "Verbunden", "connection state visible");
-                Check(Eval(3, "String(document.querySelector('#utc').textContent === new Date().toISOString().slice(11,16))") == "true",
+                WaitUntil(() => Eval(3, "String(document.querySelector('#utc').textContent === new Date().toISOString().slice(11,16))") == "true",
                     "real UTC remains independent");
                 Check(Eval(3, "String(document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)") == "true",
                     "dual clocks fit kiosk viewport");

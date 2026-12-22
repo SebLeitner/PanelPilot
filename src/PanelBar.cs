@@ -21,6 +21,7 @@ internal sealed class PanelBar : Form
     readonly Configuration config;
     readonly PanelButton[] tabs;
     readonly PanelButton back, next, reload, exit;
+    readonly Icon appIcon = new(typeof(PanelBar), "PanelPilot.ico");
     readonly ToolTip tips = new();
     readonly System.Windows.Forms.Timer heartbeat = new() { Interval = 240 };
     int first, capacity = 1, active = -1;
@@ -33,6 +34,7 @@ internal sealed class PanelBar : Form
         this.session = session;
         this.config = config;
         Text = "PanelPilot";
+        Icon = appIcon;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -99,6 +101,9 @@ internal sealed class PanelBar : Form
         var foreground = GetForegroundWindow();
         if (foreground == Handle && WindowState != FormWindowState.Minimized)
         {
+            // A pointer press on the toolbar can also activate it. Let the
+            // button receive the corresponding release before moving focus.
+            if (Control.MouseButtons != MouseButtons.None) return;
             if (IsIconic(host.Window)) ShowWindowAsync(host.Window, 9); // SW_RESTORE
             SetForegroundWindow(host.Window);
             foreground = GetForegroundWindow();
@@ -251,7 +256,7 @@ internal sealed class PanelBar : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { heartbeat.Dispose(); tips.Dispose(); }
+        if (disposing) { heartbeat.Dispose(); tips.Dispose(); appIcon.Dispose(); }
         base.Dispose(disposing);
     }
 }

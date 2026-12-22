@@ -13,6 +13,24 @@ PanelPilot öffnet deine Webpanels in Firefox im Vollbild. Oben bleibt eine schm
 
 Mit **↻** öffnest du die konfigurierte Startadresse des gewählten Panels erneut. **×** rechts oben fragt vor dem Beenden nach. **Alt+F4** schließt das Fenster ebenfalls. Nicht gespeicherte Eingaben gehen beim Neuladen oder Beenden verloren.
 
+## Aktualisieren und über SimulatorSeatControl fokussieren
+
+Beende die alte Version und ersetze nur `PanelPilot.exe` im bisherigen Ordner. Behalte deine eigene `panels.json`. Seit Version 0.2.0 ist die obere Leiste ein eigenes Windows-Hauptfenster mit PanelPilot-Symbol. Die Verknüpfung in SimulatorSeatControl muss auf **PanelPilot.exe** zeigen. Falls du dort eine abweichende EXE für die Statuserkennung ausgewählt hast, ordne ebenfalls **PanelPilot.exe** zu.
+
+Mit **Fokus** holst du die Leiste samt zugehörigem Firefox-Fenster zurück. Das aktive Panel und die übrigen Tabs bleiben erhalten. Während Firefox startet, kann kurz „kein Fenster“ erscheinen. Sobald die Leiste sichtbar ist, kann SimulatorSeatControl sie bei der nächsten Statusabfrage erkennen.
+
+## Borduhr mit Simulatorzeit
+
+Die bisherige Konfiguration `{ "name": "Borduhr", "url": "demo:clock" }` bleibt gültig. Links stehen die reale UTC und die Ortszeit des Rechners. Rechts siehst du die UTC des Simulators und die Ortszeit am Flugzeug. Die Stoppuhr misst die reale Laufzeit.
+
+Für die rechte Seite liest PanelPilot über [SimConnect](https://docs.flightsimulator.com/html/Programming_Tools/SimConnect/SimConnect_SDK.htm) die Werte [ZULU TIME und LOCAL TIME](https://docs.flightsimulator.com/html/Programming_Tools/Environment_Variables.htm) aus MSFS 2020. Du kannst im Simulator eine andere Tageszeit wählen. Die Borduhr übernimmt neue Werte direkt, ohne die Uhr des PCs zu ändern.
+
+1. Wenn du bereits die native x64-Datei `SimConnect.dll` aus deinem MSFS-2020-SDK für CockpitPilot verwendest, kopiere diese neben `PanelPilot.exe`. Die verwaltete Datei `Microsoft.FlightSimulator.SimConnect.dll` ist dafür ungeeignet.
+2. Ist das SDK auf demselben PC installiert, sucht PanelPilot auch unter `%MSFS_SDK%\SimConnect SDK\lib\SimConnect.dll` und `C:\MSFS SDK\SimConnect SDK\lib\SimConnect.dll`. Bei einem Treffer entfällt das Kopieren. Das ZIP enthält keine SimConnect-Bibliothek.
+3. Öffne in MSFS einen Flug und wechsle zur **Borduhr**. Die Anzeige **Verbunden** bestätigt den Empfang von Zeitdaten. Zur Kontrolle kannst du im Simulator die Tageszeit verstellen. Die linke UTC muss weiter der realen Uhr folgen.
+
+PanelPilot benötigt dafür weder einen laufenden CockpitPilot noch SimBridge. Nur bei konfigurierter Borduhr wird eine Verbindung versucht. Fehlt die Bibliothek, erscheint ein Hinweis. Ohne aktuelle Daten bleiben beide Simulatorfelder auf `--:--:--`. Nach sechs Sekunden ohne Messwert verwirft PanelPilot die letzte Anzeige und versucht nach fünf Sekunden erneut, eine Verbindung herzustellen. Normale Webpanels und die Stoppuhr funktionieren unabhängig davon.
+
 ## Deine Seiten einrichten
 
 Schließe PanelPilot und öffne `panels.json` neben der EXE mit dem Editor. Speichere die Datei als UTF-8 und starte PanelPilot erneut. So kannst du die [Remote MCDU von FlyByWire](https://docs.flybywiresim.com/tools/simbridge/simbridge-feature-guides/remote-displays/remote-mcdu/) mit einem Notizblock kombinieren. Dazu muss SimBridge laufen.
@@ -25,6 +43,7 @@ Schließe PanelPilot und öffne `panels.json` neben der EXE mit dem Editor. Spei
       "url": "http://simbridge.local:8380/interfaces/mcdu",
       "allow": ["http://simbridge.local:8380/interfaces/mcdu/"]
     },
+    { "name": "Borduhr", "url": "demo:clock" },
     { "name": "Notizen", "url": "demo:notes" }
   ]
 }
@@ -64,3 +83,5 @@ dotnet run --project tests -c Release -- --firefox
 ```
 
 Der Test verwendet nur lokale Testseiten. Er prüft unter anderem Vollbild, den Platz für die Leiste, das Umschalten, erhaltene Formulareingaben, erlaubte Datenanfragen, gesperrte Navigationen, Weiterleitungen, Pop-ups und die Bereinigung des Profils.
+
+Der Windows-Build auf GitHub prüft zusätzlich die Simulatorzeit mit einer nachgebildeten x64-Schnittstelle unter `tests/ClockFixture.c`. Sie liegt ausschließlich im temporären Verzeichnis des Testrechners. Ein weiterer Test startet die veröffentlichte EXE und prüft das Auffinden, Minimieren und Fokussieren über dieselben Windows-Funktionen wie SimulatorSeatControl. Ein Test im laufenden Simulator bleibt separat erforderlich.
