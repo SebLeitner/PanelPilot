@@ -123,7 +123,7 @@ internal static class Tests
             bar.ShowAboveFirefox();
             WaitUntil(() => Enumerable.Range(0, 4).All(i => session.State(i) == PanelState.Ready),
                 "all four tabs load at startup");
-            Check(GetWindow(bar.Handle, 4) == host.Window, "switcher owned by kiosk window");
+            Check(GetWindow(bar.Handle, 4) == IntPtr.Zero && bar.ShowInTaskbar, "PanelPilot has its own taskbar window");
             Check(bar.Bounds.Width == Screen.FromHandle(host.Window).Bounds.Width, "toolbar spans monitor");
             var geometry = Eval(0, "JSON.stringify([outerWidth, outerHeight, innerWidth, innerHeight, screen.width, screen.height, devicePixelRatio])");
             Console.WriteLine("Geometry " + geometry);

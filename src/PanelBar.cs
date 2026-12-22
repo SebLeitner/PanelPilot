@@ -5,16 +5,17 @@ namespace PanelPilot;
 
 internal sealed class PanelBar : Form
 {
-    sealed class WindowOwner(IntPtr hwnd) : IWin32Window
-    {
-        public IntPtr Handle => hwnd;
-    }
-
     [DllImport("user32.dll", SetLastError = true)]
     static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
 
     readonly FirefoxHost host;
     readonly PanelSession session;
@@ -36,7 +37,7 @@ internal sealed class PanelBar : Form
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
-        ShowInTaskbar = false;
+        ShowInTaskbar = true;
         DoubleBuffered = true;
         BackColor = Color.FromArgb(16, 25, 35);
 
@@ -72,10 +73,48 @@ internal sealed class PanelBar : Form
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         }
         PositionBar();
-        // An owned window remains above this one Firefox instance only.
-        Show(new WindowOwner(host.Window));
+        // A visible, unowned top-level window is discoverable via Process.MainWindowHandle.
+        // SimulatorSeatControl can now focus PanelPilot.exe, even with other Firefox windows.
+        Show();
         RefreshPanels();
         heartbeat.Start();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        // Let the activating application finish its SetForegroundWindow first.
+        if (IsHandleCreated) BeginInvoke(SyncWindows);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (host is not null && WindowState == FormWindowState.Minimized && !IsIconic(host.Window))
+            ShowWindowAsync(host.Window, 6); // SW_MINIMIZE
+    }
+
+    void SyncWindows()
+    {
+        if (IsDisposed || !IsHandleCreated || !host.Running || !Enabled) return;
+        var foreground = GetForegroundWindow();
+        if (foreground == Handle && WindowState != FormWindowState.Minimized)
+        {
+            if (IsIconic(host.Window)) ShowWindowAsync(host.Window, 9); // SW_RESTORE
+            SetForegroundWindow(host.Window);
+            foreground = GetForegroundWindow();
+        }
+        if (foreground == host.Window && !IsIconic(host.Window))
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            // Raise only the toolbar, without taking focus from a text field in Firefox.
+            // Do not set TopMost: other applications must be able to cover the whole kiosk.
+            const uint noSize = 1, noMove = 2, noActivate = 16, previous = 3;
+            if (GetWindow(host.Window, previous) != Handle)
+                SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, noSize | noMove | noActivate);
+        }
+        else if (IsIconic(host.Window) && foreground != Handle && WindowState != FormWindowState.Minimized)
+            WindowState = FormWindowState.Minimized;
     }
 
     async Task ExecuteAsync(Func<Task> action)
@@ -114,6 +153,8 @@ internal sealed class PanelBar : Form
             Close();
             return;
         }
+        SyncWindows();
+        if (WindowState == FormWindowState.Minimized) return;
         PositionBar();
         if (active != session.Active)
         {
