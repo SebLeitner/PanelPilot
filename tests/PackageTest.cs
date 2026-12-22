@@ -67,26 +67,33 @@ internal static class PackageTest
         using var setup = Process.Start(new ProcessStartInfo(exe, option) { UseShellExecute = false })!;
         try
         {
-            bool Click(int buttonId)
+            bool Reply(string title, bool accept)
             {
                 IntPtr dialog = IntPtr.Zero;
-                while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", "PanelPilot · SimBrief einrichten")) != IntPtr.Zero)
+                while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", title)) != IntPtr.Zero)
                 {
                     GetWindowThreadProcessId(dialog, out int owner);
                     if (owner != setup.Id || !IsWindowVisible(dialog)) continue;
-                    var button = GetDlgItem(dialog, buttonId);
-                    if (button != IntPtr.Zero && IsWindowVisible(button))
-                        return PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+                    // A background runner may have no focused dialog. Send the
+                    // dialog the same command as the Yes button (BN_CLICKED).
+                    if (!accept) return PostMessage(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                    var yes = GetDlgItem(dialog, 6);
+                    if (yes != IntPtr.Zero && IsWindowVisible(yes))
+                        return PostMessage(dialog, 0x0111, (IntPtr)6, yes);
                 }
                 return false;
             }
-            check(Eventually(() => Click(6)), "packaged setup asks before editing");
-            check(Eventually(() => Click(1)) && setup.WaitForExit(5000) && setup.ExitCode == 0,
-                "packaged setup confirms success");
+            check(Eventually(() => Reply("PanelPilot · SimBrief einrichten", true)), "packaged setup asks before editing");
+            bool written = Eventually(() => Directory.GetFiles(folder, "panels.json.*.bak").Length == 1);
+            setup.Refresh();
+            Console.WriteLine($"Setup window: {setup.MainWindowTitle}, finished: {setup.HasExited}");
+            check(written, "setup persisted changes before confirmation");
             var result = PanelPilot.Configuration.Parse(File.ReadAllText(path));
             check(result.PersistSession && result.Panels.Length == 3 && result.Panels[^1].Mode == "domain" &&
                 File.ReadAllText(Directory.GetFiles(folder, "panels.json.*.bak").Single()) == original,
                 "packaged setup adds SimBrief and keeps a backup");
+            check(Eventually(() => Reply("PanelPilot · SimBrief eingerichtet", false)), "packaged setup confirms success");
+            check(setup.WaitForExit(5000) && setup.ExitCode == 0, "packaged setup exits on dismissal");
         }
         finally
         {

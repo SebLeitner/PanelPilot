@@ -22,7 +22,7 @@ internal static class SimBriefSetup
         var backup = Apply(file);
         MessageBox.Show("SimBrief ist eingerichtet. Starte PanelPilot neu und melde dich im SimBrief-Panel an." +
             (backup == null ? "" : "\n\nSicherung im Programmordner\n" + Path.GetFileName(backup)),
-            title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            "PanelPilot · SimBrief eingerichtet", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     static bool IsSimBrief(PanelSpec panel)
