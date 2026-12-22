@@ -6,3 +6,4 @@ out/
 *.suo
 *.log
 panels.json
+SimConnect.dll

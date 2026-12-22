@@ -26,13 +26,17 @@ jobs:
       - name: Build and test
         shell: cmd
         run: build.cmd
+      - name: Build temporary x64 simulator clock fixture
+        shell: cmd
+        run: tests\build-clock-fixture.cmd
       - name: Test Firefox kiosk with local panels
         shell: pwsh
         run: |
           $firefox = Join-Path $env:ProgramFiles "Mozilla Firefox\firefox.exe"
           if (!(Test-Path $firefox)) { throw "Firefox missing on runner" }
           (Get-Item $firefox).VersionInfo.ProductVersion
-          dotnet run --no-build -c Release --project tests -- --firefox
+          $env:MSFS_SDK = Join-Path $env:RUNNER_TEMP "PanelPilot SDK"
+          dotnet run --no-build -c Release --project tests -- --firefox --fixture
       - name: Launch packaged EXE and close its kiosk
         shell: pwsh
         run: dotnet run --no-build -c Release --project tests -- --package out/win-x64

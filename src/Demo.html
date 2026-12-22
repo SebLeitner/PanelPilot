@@ -6,20 +6,33 @@
 <title>PanelPilot · Lokale Beispiele</title>
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--a:#5ce6c8;--muted:#9bb0c2;--line:#253848}
+:root{color-scheme:dark;--a:#5ce6c8;--sim:#ffbf69;--muted:#9bb0c2;--line:#253848}
 body{margin:0;color:#f0f7fc;background:radial-gradient(ellipse at 50% 30%,#132536,transparent 72%),#0a111a;
  font:16px/1.5 "Segoe UI",sans-serif;min-height:100vh;display:grid;grid-template-rows:1fr auto}
-main,footer{width:min(88%,800px);margin:auto}
+main,footer{width:min(90%,1024px);margin:auto}
 main{padding:5vh 0}
-header,section>div,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,section>div,footer,.zone{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header{border-bottom:1px solid var(--line);padding-bottom:18px}
 header,label,span{font-size:13px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
 header strong{color:var(--a)}
-h1,output{font:600 clamp(28px,5.1vw,48px)/1.2 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;margin:0}
-h1{font-size:clamp(36px,16vw,162px);letter-spacing:-.04em;text-align:center;padding:4vh 0;white-space:nowrap}
-b{color:var(--a);font-weight:inherit}
+output,.dial{font:600 clamp(25px,4vw,40px)/1.2 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;margin:0}
 section>div{border-top:1px solid var(--line);padding:24px 0}
-section>div>div{display:grid;gap:5px}
+#clock .times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:0;padding:clamp(16px,5vh,42px) 0}
+article{min-width:0;--accent:var(--a);padding-right:clamp(8px,3vw,34px)}
+article+article{--accent:var(--sim);padding:0 0 0 clamp(8px,3vw,34px);border-left:1px solid var(--line)}
+h2{font-size:clamp(15px,1.9vw,22px);font-weight:600;letter-spacing:.04em;margin:0;color:var(--accent)}
+.dial{display:block;font-size:min(8.7vw,98px);letter-spacing:-.05em;padding:12px 0 20px;white-space:nowrap}
+.dial b{color:var(--accent);font-weight:inherit}
+#simUtc{color:var(--sim)}
+.zone{gap:4px 12px}
+.zone span{font-size:clamp(11px,1.2vw,13px);letter-spacing:.07em}
+.zone output{font-size:clamp(18px,2.4vw,28px)}
+#simStatus{color:var(--muted);font-size:15px}
+#simStatus::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sim);margin-right:8px}
+#simStatus[data-online=true]::before{background:var(--a)}
+#simStatus[data-online=false]::before{background:var(--muted)}
+.chrono>div{display:grid;gap:4px}
+aside{display:flex;gap:10px}
 button{color:#d5e0ec;background:#1a2939;border:1px solid #334756;padding:12px 20px;font:600 16px "Segoe UI",sans-serif;border-radius:8px;cursor:pointer;min-height:48px}
 button.primary{background:var(--a);color:#08241f;border-color:transparent;min-width:106px}
 button:hover{filter:brightness(1.13)}
@@ -28,16 +41,35 @@ textarea{width:100%;height:48vh;min-height:155px;border:0;background:repeating-l
  font:22px/40px Consolas,monospace;color:#e3f0fa;padding:0 6px;resize:vertical;margin:20px 0}
 footer{color:var(--muted);font-size:14px;padding:20px 0 26px;border-top:1px solid var(--line)}
 code{color:var(--a);font-size:15px}
-@media(max-height:520px){main{padding:2vh 0}h1{font-size:min(18vh,16vw)}section>div{padding:10px 0}footer{padding:8px 0}}
+@media(max-width:600px){
+ #clock .times{grid-template-columns:1fr;gap:18px}
+ article,article+article{padding:0;border:0}
+ article+article{border-top:1px solid var(--line);padding-top:18px}
+ .dial{font-size:clamp(40px,14vw,76px);padding:0 0 5px}
+ .chrono{padding:16px 0}
+}
+@media(max-height:520px){main{padding:2vh 0}section>div{padding:10px 0}footer{padding:8px 0}
+ #clock .times{padding:14px 0}.dial{padding:1vh 0;font-size:min(8.7vw,17vh)}}
 </style>
 <main>
 <section id="clock" hidden>
-<header><strong>Borduhr &nbsp; / &nbsp; UTC</strong><time id="date"></time></header>
-<h1><time id="utc"></time><b id="seconds"></b></h1>
-<div>
-  <div><span>Ortszeit</span><output id="local"></output></div>
+<header><strong>Borduhr</strong><time id="date"></time></header>
+<div class="times">
+  <article>
+    <h2>UTC · Echtzeit</h2>
+    <div class="dial"><time id="utc"></time><b id="seconds"></b></div>
+    <div class="zone"><span>Ortszeit am PC</span><output id="local"></output></div>
+  </article>
+  <article>
+    <h2>UTC · Simulator</h2>
+    <time class="dial" id="simUtc">--:--:--</time>
+    <div class="zone"><span>Ortszeit am Flugzeug</span><output id="simLocal">--:--:--</output></div>
+  </article>
+</div>
+<div class="chrono">
   <div><span>Stoppuhr</span><output id="elapsed">00:00:00</output></div>
-  <aside><button id="toggle" class="primary">Start</button> <button id="reset">Nullen</button></aside>
+  <aside><button id="toggle" class="primary">Start</button><button id="reset">Nullen</button></aside>
+  <div><span>SimConnect</span><div id="simStatus" role="status">Suche Simulator …</div></div>
 </div>
 </section>
 <section id="notes" hidden>
@@ -46,7 +78,7 @@ code{color:var(--a);font-size:15px}
 <div>Die Notizen bleiben beim Panelwechsel erhalten. Beim Neuladen oder Beenden werden sie gelöscht.</div>
 </section>
 </main>
-<footer><div>Eigene Seiten in <code>panels.json</code> eintragen und PanelPilot neu starten.</div><span>Lokales Beispiel</span></footer>
+<footer><div>Eigene Seiten in <code>panels.json</code> eintragen und PanelPilot neu starten.</div><span>PanelPilot</span></footer>
 <script>
 const byId = id => document.getElementById(id);
 if (location.hash === "#notes") {
@@ -58,6 +90,12 @@ if (location.hash === "#notes") {
   const two = n => String(n).padStart(2, "0");
   function tick() {
     const now = new Date();
+    const stamp = Number(byId("clock").dataset.sample ?? 0);
+    if (performance.now() - stamp > 6500) {
+      byId("simUtc").textContent = byId("simLocal").textContent = "--:--:--";
+      byId("simStatus").textContent = "Keine aktuellen Zeitdaten";
+      byId("simStatus").dataset.online = "false";
+    }
     byId("date").textContent = now.toLocaleDateString("de-DE", {timeZone:"UTC", dateStyle:"long"});
     byId("utc").textContent = now.toISOString().slice(11,16);
     byId("seconds").textContent = now.toISOString().slice(16,19);

@@ -18,6 +18,7 @@ internal static class Program
                 await session.OpenAsync();
             }).GetAwaiter().GetResult();
 
+            using var clock = new ClockFeed(host, session, config);
             using var bar = new PanelBar(host, session, config);
             bar.ShowAboveFirefox();
             Application.Run(bar);

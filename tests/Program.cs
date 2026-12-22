@@ -21,7 +21,9 @@ internal static class Tests
             else if (args.Contains("--firefox"))
             {
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-                Smoke();
+                bool fixture = args.Contains("--fixture");
+                if (fixture) CheckNativeClock();
+                Smoke(fixture);
             }
             else Unit();
             Console.WriteLine($"{checks} checks passed");
@@ -32,6 +34,12 @@ internal static class Tests
 
     static void Unit()
     {
+        Check(ClockReading.FromSeconds(86400, 0) is { Utc: "00:00:00", Local: "00:00:00" }, "clock midnight");
+        Check(ClockReading.FromSeconds(86399.99, 3600.1) is { Utc: "23:59:59", Local: "01:00:00" }, "seconds and time zone rollover");
+        foreach (double value in new[] { -1d, 86401d, double.NaN, double.PositiveInfinity })
+            Check(ClockReading.FromSeconds(value, 0) == null && ClockReading.FromSeconds(0, value) == null,
+                "invalid simulator sample rejected");
+        Check(ClockReading.Unavailable("offline") is { Utc: "--:--:--", Local: "--:--:--" }, "no PC time fallback");
         var config = Configuration.Parse("""
             {"panels":[{"name":"MCDU","url":"http://localhost:8380/interfaces/mcdu",
                 "allow":["https://host.test:443/login?id=A"]}]}
@@ -71,7 +79,19 @@ internal static class Tests
     [DllImport("user32.dll")]
     static extern IntPtr GetWindow(IntPtr handle, uint cmd);
 
-    static void Smoke()
+    static void CheckNativeClock()
+    {
+        using var clock = new SimConnectClock();
+        var sample = clock.Poll(0);
+        Check(sample is { Utc: "23:59:59", Local: "07:59:59" }, "native x64 Zulu and local time request: " + sample);
+        Check(clock.Poll(5000) == sample, "sample does not drift toward PC time");
+        Check(clock.Poll(6000).Utc == "--:--:--", "stale sample cleared");
+        Check(clock.Poll(10500).Status == "Keine aktuellen Zeitdaten", "wait before reconnecting");
+        Check(clock.Poll(11000).Status == "Warte auf MSFS", "simulator quit handled");
+        Check(clock.Poll(16000) is { Utc: "01:02:03", Local: "09:02:03" }, "automatic reconnect after time change");
+    }
+
+    static void Smoke(bool fixture)
     {
         using var server = new Fixture();
         var config = new Configuration([
@@ -134,6 +154,22 @@ internal static class Tests
             WaitUntil(() => Eval(0, "document.body.dataset.loaded || '-'") == "yes", "ordinary fetch allowed");
             Check(Eval(2, "String(!document.querySelector('#notes').hidden)") == "true", "offline notes");
             Check(Eval(3, "String(!document.querySelector('#clock').hidden)") == "true", "offline clock");
+            using var feed = fixture ? new ClockFeed(host, session, config) : null;
+            if (fixture)
+            {
+                WaitUntil(() => Eval(3, "document.getElementById('simUtc').textContent") == "01:02:03" &&
+                    Eval(3, "document.getElementById('simLocal').textContent") == "09:02:03",
+                    "native simulator samples reach both fields in the Firefox clock");
+                Check(Eval(3, "document.querySelector('#simStatus').textContent") == "Verbunden", "connection state visible");
+                Check(Eval(3, "String(document.querySelector('#utc').textContent === new Date().toISOString().slice(11,16))") == "true",
+                    "real UTC remains independent");
+                Check(Eval(3, "String(document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)") == "true",
+                    "dual clocks fit kiosk viewport");
+                session.ReloadAsync(3).GetAwaiter().GetResult();
+                WaitUntil(() => session.State(3) == PanelState.Ready &&
+                    Eval(3, "document.getElementById('simUtc').textContent") == "01:02:03",
+                    "clock reconnects after page reload");
+            }
             Eval(3, "document.querySelector('#toggle').click(); 'started'");
             WaitUntil(() => Eval(3, "document.querySelector('#elapsed').textContent") != "00:00:00", "clock keeps running in background");
             Eval(2, "document.querySelector('textarea').value = 'note'");
