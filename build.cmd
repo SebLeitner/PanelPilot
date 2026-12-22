@@ -17,4 +17,6 @@ if not exist "%OUT%" mkdir "%OUT%" || exit /b 1
 copy /y "out\publish\PanelPilot.exe" "%OUT%\" >nul || exit /b 1
 if not defined KEEP copy /y panels.example.json "%OUT%\panels.json" >nul || exit /b 1
 copy /y "README.md" "%OUT%\" >nul || exit /b 1
+copy /y "SimBrief-einrichten.cmd" "%OUT%\" >nul || exit /b 1
+copy /y "panels.simbrief.json" "%OUT%\" >nul || exit /b 1
 echo Fertig: %OUT%\PanelPilot.exe

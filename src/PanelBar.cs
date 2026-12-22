@@ -182,10 +182,10 @@ internal sealed class PanelBar : Form
             var b = tabs[i];
             string? site = state == PanelState.Blocked ? session.DeniedOrigin(i) :
                 config.Panels[i].Mode == "strict" ? null : session.Origin(i);
-            if (b.Current == (active == i) && b.State == state && b.Site == site) continue;
+            if (b.Current == (active == i) && b.State == state && b.OriginLabel == site) continue;
             b.Current = active == i;
             b.State = state;
-            b.Site = site;
+            b.OriginLabel = site;
             b.AccessibleName = b.Text + (site == null ? "" : " · " + site) + (state switch
             {
                 PanelState.Loading => " · Lädt …",

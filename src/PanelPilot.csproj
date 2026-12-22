@@ -14,6 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PanelPilot.Tests" />
     <EmbeddedResource Include="Demo.html" />
+    <EmbeddedResource Include="../panels.simbrief.json" WithCulture="false" LogicalName="PanelPilot.SimBrief.json" />
     <EmbeddedResource Include="PanelPilot.ico" />
     <Content Include="../panels.example.json" Link="panels.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

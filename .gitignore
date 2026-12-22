@@ -7,3 +7,5 @@ out/
 *.log
 panels.json
 SimConnect.dll
+panels.json.*.bak
+panels.json.*.tmp

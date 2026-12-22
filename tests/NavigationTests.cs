@@ -1,4 +1,3 @@
-using System.Text.Json;
 using PanelPilot;
 
 internal static class NavigationTests
@@ -47,6 +46,46 @@ internal static class NavigationTests
         var previous = Configuration.Parse("""{"panels":[{"name":"a","url":"https://a.test"}]}""");
         check(!previous.PersistSession && !previous.Panels[0].Permits("https://a.test/new"),
             "old configuration stays strict and temporary");
+        CheckSetup(check);
+    }
+
+    static void CheckSetup(Action<bool, string> check)
+    {
+        var folder = Directory.CreateTempSubdirectory("PanelPilot setup ");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "panels.json");
+            string before = """
+                {"monitor":2,"panels":[
+                    {"name":"MCDU","url":"http://localhost:8380/interfaces/mcdu"},
+                    {"name":"Flugpläne","url":"https://www.simbrief.com/system/","allow":["https://host.test/legacy"]},
+                    {"name":"Uhr","url":"demo:clock"}]}
+                """;
+            File.WriteAllText(path, before);
+            string? backup = SimBriefSetup.Apply(path);
+            check(backup != null && File.ReadAllText(backup) == before, "SimBrief setup preserves original configuration in backup");
+            var result = Configuration.Parse(File.ReadAllText(path));
+            check(result.Monitor == 2 && result.PersistSession && result.Panels.Length == 3 &&
+                result.Panels[0].Mode == "strict" && result.Panels[2].IsDemo, "retain monitor, other panels and order");
+            var site = result.Panels[1];
+            check(site.Name == "Flugpläne" && site.Url == "https://www.simbrief.com/system/" &&
+                site.Permits("https://host.test/legacy"), "preserve existing SimBrief label, URL and permissions");
+            check(site.Permits("https://identity.api.navigraph.com/connect/authorize?state=dynamic") &&
+                !site.Permits("https://navigraph.com.example.test"), "setup enables only intended provider domains");
+            check(SimBriefSetup.Apply(path) == null, "applying preset twice is a no-op");
+            File.WriteAllText(path, """{"panels":[{"name":"SimBrief","url":"https://othersimbrief.com/"}]}""");
+            SimBriefSetup.Apply(path);
+            result = Configuration.Parse(File.ReadAllText(path));
+            check(result.Panels.Length == 2 && result.Panels[0].Mode == "strict" && result.Panels[1].Name == "SimBrief 2",
+                "add missing panel without trusting a similarly named domain");
+            File.WriteAllText(path, "{bad");
+            try { SimBriefSetup.Apply(path); throw new Exception("Invalid user file overwritten"); }
+            catch (System.Text.Json.JsonException) { check(File.ReadAllText(path) == "{bad", "invalid config untouched"); }
+            File.Delete(path);
+            SimBriefSetup.Apply(path);
+            check(Configuration.Parse(File.ReadAllText(path)).Panels[0].Mode == "domain", "new configuration from built-in example");
+        }
+        finally { folder.Delete(true); }
     }
 
     static async Task<string> Eval(FirefoxHost host, string context, string expression)

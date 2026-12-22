@@ -1,0 +1,18 @@
+{
+  "persistSession": true,
+  "panels": [
+    {
+      "name": "SimBrief",
+      "url": "https://www.simbrief.com/home/",
+      "mode": "domain",
+      "domains": [
+        "https://simbrief.com",
+        "https://*.simbrief.com",
+        "https://navigraph.com",
+        "https://*.navigraph.com"
+      ]
+    },
+    { "name": "Borduhr", "url": "demo:clock" },
+    { "name": "Notizblock", "url": "demo:notes" }
+  ]
+}

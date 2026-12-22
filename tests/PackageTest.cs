@@ -20,6 +20,9 @@ internal static class PackageTest
     [DllImport("user32.dll")]
     static extern bool IsWindowVisible(IntPtr handle);
 
+    [DllImport("user32.dll")]
+    static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr handle, int command);
@@ -49,6 +52,50 @@ internal static class PackageTest
             if (owner == pid && IsWindowVisible(hwnd) && GetWindow(hwnd, 4) == IntPtr.Zero) return hwnd;
         }
         return IntPtr.Zero;
+    }
+
+    static void CheckSetup(string output, string exe, Action<bool, string> check)
+    {
+        string folder = Path.GetDirectoryName(exe)!;
+        string path = Path.Combine(folder, "panels.json");
+        string original = File.ReadAllText(path);
+        const string option = "--setup-simbrief";
+        check(File.ReadAllText(Path.Combine(output, "SimBrief-einrichten.cmd")).Contains(option) &&
+            File.Exists(Path.Combine(output, "panels.simbrief.json")), "setup shortcut and example included");
+
+        // Test an in-place upgrade with just the EXE, without a separate template file.
+        using var setup = Process.Start(new ProcessStartInfo(exe, option) { UseShellExecute = false })!;
+        try
+        {
+            bool Click(int buttonId)
+            {
+                IntPtr dialog = IntPtr.Zero;
+                while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", "PanelPilot · SimBrief einrichten")) != IntPtr.Zero)
+                {
+                    GetWindowThreadProcessId(dialog, out int owner);
+                    if (owner != setup.Id || !IsWindowVisible(dialog)) continue;
+                    var button = GetDlgItem(dialog, buttonId);
+                    if (button != IntPtr.Zero && IsWindowVisible(button))
+                        return PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+                }
+                return false;
+            }
+            check(Eventually(() => Click(6)), "packaged setup asks before editing");
+            check(Eventually(() => Click(1)) && setup.WaitForExit(5000) && setup.ExitCode == 0,
+                "packaged setup confirms success");
+            var result = PanelPilot.Configuration.Parse(File.ReadAllText(path));
+            check(result.PersistSession && result.Panels.Length == 3 && result.Panels[^1].Mode == "domain" &&
+                File.ReadAllText(Directory.GetFiles(folder, "panels.json.*.bak").Single()) == original,
+                "packaged setup adds SimBrief and keeps a backup");
+        }
+        finally
+        {
+            if (!setup.HasExited)
+            {
+                setup.Kill(entireProcessTree: true);
+                setup.WaitForExit(5000);
+            }
+        }
     }
 
     public static void Run(string output, Action<bool, string> check)
@@ -115,6 +162,7 @@ internal static class PackageTest
                     app.WaitForExit(5000);
                 }
             }
+            CheckSetup(output, exe, check);
         }
         finally { temp.Delete(true); }
     }

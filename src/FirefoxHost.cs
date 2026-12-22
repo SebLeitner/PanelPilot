@@ -128,7 +128,7 @@ internal sealed class FirefoxHost(bool persistSession = false, string? profileRo
             catch (Exception) { /* Firefox may close the socket before its reply. */ }
         }
         Client.Dispose();
-        // Only terminate the instance started for this temporary profile.
+        // Only terminate the instance started for this PanelPilot profile.
         foreach (Process? process in new[] { browser, launcher })
         {
             if (process is null) continue;

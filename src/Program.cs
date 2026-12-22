@@ -3,12 +3,17 @@ namespace PanelPilot;
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
         try
         {
             string path = Path.Combine(AppContext.BaseDirectory, "panels.json");
+            if (args is ["--setup-simbrief"])
+            {
+                SimBriefSetup.Show(path);
+                return;
+            }
             var config = Configuration.Parse(File.ReadAllText(path));
             using var host = new FirefoxHost(config.PersistSession);
             var session = new PanelSession(host, config);

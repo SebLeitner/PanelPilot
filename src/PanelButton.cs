@@ -10,7 +10,7 @@ internal sealed class PanelButton : Button
     internal static readonly Color Accent = Color.FromArgb(85, 229, 198);
     readonly Symbol symbol;
     bool hover;
-    internal string? Site;
+    internal string? OriginLabel;
     internal bool CloseChild;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Current { get; set; }
@@ -70,13 +70,14 @@ internal sealed class PanelButton : Button
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
             TextRenderer.DrawText(g, mark, number, new Rectangle(Px(6), 0, Px(28), Height),
                 color, flags | TextFormatFlags.HorizontalCenter);
-            bool showSite = Site != null && (Current || State == PanelState.Blocked);
+            bool showSite = OriginLabel != null && (Current || State == PanelState.Blocked);
             TextRenderer.DrawText(g, Text, label, new Rectangle(Px(38), 0, Width - Px(46), showSite ? Px(25) : Height),
                 ink, flags | TextFormatFlags.EndEllipsis);
             if (showSite)
             {
                 using var detail = new Font("Segoe UI", 10 * unit, FontStyle.Regular, GraphicsUnit.Pixel);
-                var name = Site!.StartsWith("https://", StringComparison.Ordinal) ? Site[8..] : Site;
+                var name = OriginLabel!.StartsWith("https://", StringComparison.Ordinal) ? OriginLabel[8..] : OriginLabel;
+                if (State == PanelState.Blocked) name = "Gesperrt · " + name;
                 TextRenderer.DrawText(g, name, detail, new Rectangle(Px(8), Px(22), Width - Px(16), Px(15)),
                     State == PanelState.Blocked ? Color.Orange : Color.LightSteelBlue, flags | TextFormatFlags.EndEllipsis);
             }
