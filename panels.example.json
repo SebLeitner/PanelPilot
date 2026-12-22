@@ -1,0 +1,6 @@
+{
+  "panels": [
+    { "name": "Borduhr", "url": "demo:clock" },
+    { "name": "Notizblock", "url": "demo:notes" }
+  ]
+}
