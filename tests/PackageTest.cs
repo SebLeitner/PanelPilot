@@ -142,21 +142,26 @@ internal static class PackageTest
                 check(visible, "toolbar remains clickable above Firefox");
 
                 // Match SimulatorSeatControl: restore the root, then activate the last popup.
-                ShowWindowAsync(bar, 6);
-                check(Eventually(() => IsIconic(bar) && IsIconic(kiosk)), "minimize both kiosk and switcher");
-                using var launcher = new Form { Text = "Focus test", Size = new Size(320, 160) };
-                launcher.Show();
-                launcher.Activate();
-                check(Eventually(() => GetForegroundWindow() == launcher.Handle), "switch to another foreground application");
-                app.Refresh();
-                var target = app.MainWindowHandle;
-                check(target == bar, "main window still discoverable while minimized");
-                if (IsIconic(target)) ShowWindowAsync(target, 9);
-                var popup = GetLastActivePopup(target);
-                if (popup != IntPtr.Zero && IsWindowVisible(popup)) target = popup;
-                check(SetForegroundWindow(target), "launcher's foreground request accepted");
-                check(Eventually(() => !IsIconic(kiosk) && !IsIconic(bar) && GetForegroundWindow() == kiosk && BarVisible()),
-                    "reactivating PanelPilot brings its original Firefox window and toolbar forward");
+                for (int pass = 1; pass <= 3; pass++)
+                {
+                    ShowWindowAsync(bar, 6);
+                    check(Eventually(() => IsIconic(bar) && IsIconic(kiosk)), "minimize both kiosk and switcher");
+                    using var launcher = new Form { Text = "Focus test", Size = new Size(320, 160) };
+                    launcher.Show();
+                    launcher.Activate();
+                    check(Eventually(() => GetForegroundWindow() == launcher.Handle), "switch to another foreground application");
+                    app.Refresh();
+                    var target = app.MainWindowHandle;
+                    check(target == bar, "main window still discoverable while minimized");
+                    if (IsIconic(target)) ShowWindowAsync(target, 9);
+                    var popup = GetLastActivePopup(target);
+                    if (popup != IntPtr.Zero && IsWindowVisible(popup)) target = popup;
+                    check(SetForegroundWindow(target), "launcher's foreground request accepted");
+                    bool restored = Eventually(() => !IsIconic(kiosk) && !IsIconic(bar) && GetForegroundWindow() == kiosk && BarVisible());
+                    if (!restored)
+                        Console.WriteLine($"Foreground {GetForegroundWindow()}, bar minimized {IsIconic(bar)}, Firefox minimized {IsIconic(kiosk)}, covering window {GetAncestor(WindowFromPoint(inside), 2)}");
+                    check(restored, $"reactivating PanelPilot brings its original Firefox window and toolbar forward (pass {pass})");
+                }
                 check(FindBar(app.Id) == bar && PostMessage(bar, 0x0010, IntPtr.Zero, IntPtr.Zero) &&
                     app.WaitForExit(15000) && app.ExitCode == 0, "packaged application closes normally");
                 check(browser.WaitForExit(5000), "kiosk process exits with packaged application");

@@ -15,6 +15,8 @@ internal sealed class PanelBar : Form
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 
     readonly FirefoxHost host;
     readonly PanelSession session;
@@ -104,16 +106,30 @@ internal sealed class PanelBar : Form
             // A pointer press on the toolbar can also activate it. Let the
             // button receive the corresponding release before moving focus.
             if (Control.MouseButtons != MouseButtons.None) return;
-            if (IsIconic(host.Window)) ShowWindowAsync(host.Window, 9); // SW_RESTORE
+            // SW_RESTORE is asynchronous. Do not send focus to the still
+            // minimized browser or mirror that transient state onto the bar.
+            if (IsIconic(host.Window))
+            {
+                ShowWindowAsync(host.Window, 9);
+                return;
+            }
             SetForegroundWindow(host.Window);
             foreground = GetForegroundWindow();
         }
-        if (foreground == host.Window && !IsIconic(host.Window))
+        if (foreground == host.Window)
         {
+            if (IsIconic(host.Window)) return;
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             // Firefox's fullscreen window may itself sit in the topmost band.
             // Keep the bar there only while this particular kiosk has the focus.
             if (!TopMost) TopMost = true;
+            else if (GetAncestor(WindowFromPoint(new Point(Left + 5, Top + 5)), 2) == host.Window)
+            {
+                // A fullscreen transition can reorder two topmost windows
+                // after the bar has already been restored. Keep keyboard focus.
+                const uint noSize = 1, noMove = 2, noActivate = 16;
+                SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, noSize | noMove | noActivate);
+            }
         }
         else
         {
