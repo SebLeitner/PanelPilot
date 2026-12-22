@@ -16,4 +16,5 @@ dotnet publish src\PanelPilot.csproj -c Release -r win-x64 --self-contained true
 if not exist "%OUT%" mkdir "%OUT%" || exit /b 1
 copy /y "out\publish\PanelPilot.exe" "%OUT%\" >nul || exit /b 1
 if not defined KEEP copy /y panels.example.json "%OUT%\panels.json" >nul || exit /b 1
+copy /y "README.md" "%OUT%\" >nul || exit /b 1
 echo Fertig: %OUT%\PanelPilot.exe

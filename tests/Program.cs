@@ -16,7 +16,9 @@ internal static class Tests
     {
         try
         {
-            if (args.Contains("--firefox"))
+            if (args is ["--package", var output])
+                PackageTest.Run(output, Check);
+            else if (args.Contains("--firefox"))
             {
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                 Smoke();
@@ -132,6 +134,12 @@ internal static class Tests
             WaitUntil(() => Eval(0, "document.body.dataset.loaded || '-'") == "yes", "ordinary fetch allowed");
             Check(Eval(2, "String(!document.querySelector('#notes').hidden)") == "true", "offline notes");
             Check(Eval(3, "String(!document.querySelector('#clock').hidden)") == "true", "offline clock");
+            Eval(3, "document.querySelector('#toggle').click(); 'started'");
+            WaitUntil(() => Eval(3, "document.querySelector('#elapsed').textContent") != "00:00:00", "clock keeps running in background");
+            Eval(2, "document.querySelector('textarea').value = 'note'");
+            session.ReloadAsync(2).GetAwaiter().GetResult();
+            WaitUntil(() => session.State(2) == PanelState.Ready &&
+                Eval(2, "document.querySelector('textarea').value") == "", "reload resets offline panel");
             Eval(0, "document.querySelector('input').value = 'saved'");
             void Press(string title) => bar.Controls.OfType<Button>().Single(b => b.Text == title).PerformClick();
             Press("B");

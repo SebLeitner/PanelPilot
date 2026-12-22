@@ -7,13 +7,12 @@ internal enum PanelState { Loading, Ready, Blocked, Failed }
 internal sealed class PanelSession(FirefoxHost host, Configuration config)
 {
     readonly string[] tabs = new string[config.Panels.Length];
-    readonly PanelState[] status = new PanelState[config.Panels.Length];
+    readonly int[] status = new int[config.Panels.Length];
     readonly BidiClient client = host.Client;
-    public Action? Changed { get; set; }
     public volatile int Active;
     public volatile bool Closed;
     public volatile Exception? Error;
-    public PanelState State(int index) => status[index];
+    public PanelState State(int index) => (PanelState)Volatile.Read(ref status[index]);
     internal string Context(int index) => tabs[index];
 
     string StartUrl(int index)
@@ -77,7 +76,7 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
             sandbox = "PanelPilot",
             arguments = new[] { new { type = "channel", value = new { channel = "panels" } } }
         });
-        await Task.WhenAll(Enumerable.Range(0, tabs.Length).Select(ReloadAsync));
+        await Task.WhenAll(Enumerable.Range(0, tabs.Length).Select(i => LoadAsync(i, false)));
         await SelectAsync(0);
     }
 
@@ -85,29 +84,37 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
     {
         await client.CallAsync("browsingContext.activate", new { context = tabs[index] });
         Active = index;
-        Changed?.Invoke();
     }
 
-    public async Task ReloadAsync(int index)
+    public Task ReloadAsync(int index) => LoadAsync(index, true);
+
+    async Task LoadAsync(int index, bool retry)
     {
+        string context = tabs[index], url = StartUrl(index);
         Update(index, PanelState.Loading);
         try
         {
-            await client.CallAsync("browsingContext.navigate", new
+            if (retry)
             {
-                context = tabs[index], url = StartUrl(index), wait = "none"
-            });
+                // A navigation to the same fragment may leave the existing document intact.
+                var tree = await client.CallAsync("browsingContext.getTree", new { root = context, maxDepth = 0 });
+                if (tree.GetProperty("contexts")[0].GetProperty("url").GetString() == url)
+                {
+                    await client.CallAsync("browsingContext.reload", new { context, wait = "none" });
+                    return;
+                }
+            }
+            await client.CallAsync("browsingContext.navigate", new { context, url, wait = "none" });
         }
         catch (InvalidOperationException) when (host.Running)
         {
-            if (status[index] != PanelState.Blocked) Update(index, PanelState.Failed);
+            if (State(index) != PanelState.Blocked) Update(index, PanelState.Failed);
         }
     }
 
     void Update(int index, PanelState state)
     {
-        status[index] = state;
-        Changed?.Invoke();
+        Volatile.Write(ref status[index], (int)state);
     }
 
     void OnEvent(string method, JsonElement data)
@@ -118,7 +125,6 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
             if (visible >= 0)
             {
                 Active = visible;
-                Changed?.Invoke();
             }
             return;
         }
@@ -163,10 +169,10 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
                     _ = HandleAsync("browsingContext.navigate", new { context, url = StartUrl(i), wait = "none" });
                 }
                 break;
-            case "browsingContext.navigationFailed" when status[i] != PanelState.Blocked:
+            case "browsingContext.navigationFailed" when State(i) != PanelState.Blocked:
                 Update(i, PanelState.Failed);
                 break;
-            case "browsingContext.load" when status[i] == PanelState.Loading:
+            case "browsingContext.load" when State(i) == PanelState.Loading:
                 Update(i, PanelState.Ready);
                 break;
         }

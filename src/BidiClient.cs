@@ -19,7 +19,7 @@ internal sealed class BidiClient : IDisposable
     {
         socket.Options.Proxy = null;
         await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/session"), token);
-        Reader = ReadLoopAsync();
+        Reader = ReadUntilClosedAsync();
     }
 
     public async Task<JsonElement> CallAsync(string method, object parameters)
@@ -45,6 +45,16 @@ internal sealed class BidiClient : IDisposable
             throw new TimeoutException($"Firefox antwortet nicht auf {method}.");
         }
         finally { pending.TryRemove(id, out _); }
+    }
+
+    async Task ReadUntilClosedAsync()
+    {
+        try { await ReadLoopAsync().ConfigureAwait(false); }
+        finally
+        {
+            foreach (var reply in pending.Values)
+                reply.TrySetException(new IOException("Die Verbindung zu Firefox wurde beendet."));
+        }
     }
 
     async Task ReadLoopAsync()
