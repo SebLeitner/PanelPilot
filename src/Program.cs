@@ -10,7 +10,7 @@ internal static class Program
         {
             string path = Path.Combine(AppContext.BaseDirectory, "panels.json");
             var config = Configuration.Parse(File.ReadAllText(path));
-            using var host = new FirefoxHost();
+            using var host = new FirefoxHost(config.PersistSession);
             var session = new PanelSession(host, config);
             Task.Run(async () =>
             {

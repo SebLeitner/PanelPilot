@@ -29,6 +29,9 @@ jobs:
       - name: Check startup without the simulator SDK
         shell: pwsh
         run: dotnet run --no-build -c Release --project tests -- --without-sdk
+      - name: Test sign-in redirects, popups and profile lifetime in Firefox
+        shell: pwsh
+        run: dotnet run --no-build -c Release --project tests -- --sessions
       - name: Build temporary x64 simulator clock fixture
         shell: cmd
         run: tests\build-clock-fixture.cmd

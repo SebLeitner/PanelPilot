@@ -10,6 +10,8 @@ internal sealed class PanelButton : Button
     internal static readonly Color Accent = Color.FromArgb(85, 229, 198);
     readonly Symbol symbol;
     bool hover;
+    internal string? Site;
+    internal bool CloseChild;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Current { get; set; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -68,8 +70,16 @@ internal sealed class PanelButton : Button
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
             TextRenderer.DrawText(g, mark, number, new Rectangle(Px(6), 0, Px(28), Height),
                 color, flags | TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g, Text, label, new Rectangle(Px(38), 0, Width - Px(46), Height),
+            bool showSite = Site != null && (Current || State == PanelState.Blocked);
+            TextRenderer.DrawText(g, Text, label, new Rectangle(Px(38), 0, Width - Px(46), showSite ? Px(25) : Height),
                 ink, flags | TextFormatFlags.EndEllipsis);
+            if (showSite)
+            {
+                using var detail = new Font("Segoe UI", 10 * unit, FontStyle.Regular, GraphicsUnit.Pixel);
+                var name = Site!.StartsWith("https://", StringComparison.Ordinal) ? Site[8..] : Site;
+                TextRenderer.DrawText(g, name, detail, new Rectangle(Px(8), Px(22), Width - Px(16), Px(15)),
+                    State == PanelState.Blocked ? Color.Orange : Color.LightSteelBlue, flags | TextFormatFlags.EndEllipsis);
+            }
             return;
         }
         g.TranslateTransform(Width / 2f, Height / 2f);
@@ -77,6 +87,10 @@ internal sealed class PanelButton : Button
         using var pen = new Pen(ink, 1.9f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         switch (symbol)
         {
+            case Symbol.Reload when CloseChild:
+                g.DrawLine(pen, -9, 0, 9, 0);
+                g.DrawLines(pen, new Point[] { new(-2, -7), new(-9, 0), new(-2, 7) });
+                break;
             case Symbol.Reload:
                 g.DrawArc(pen, -8, -8, 16, 16, -42, 298);
                 g.DrawLines(pen, new Point[] { new(1, -5), new(7, -5), new(7, -11) });

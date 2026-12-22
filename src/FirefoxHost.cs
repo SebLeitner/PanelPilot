@@ -4,10 +4,11 @@ using Microsoft.Win32;
 
 namespace PanelPilot;
 
-internal sealed class FirefoxHost : IDisposable
+internal sealed class FirefoxHost(bool persistSession = false, string? profileRoot = null) : IDisposable
 {
     internal const int BarHeight = 52;
-    public string Profile { get; } = Directory.CreateTempSubdirectory("PanelPilot-").FullName;
+    readonly BrowserProfile profile = new(persistSession, profileRoot);
+    public string Profile => profile.Folder;
     public BidiClient Client { get; } = new();
     public IntPtr Window { get; private set; }
     public bool Running => browser is { HasExited: false } && !Client.Reader.IsCompleted;
@@ -29,6 +30,8 @@ internal sealed class FirefoxHost : IDisposable
 
     void PrepareProfile()
     {
+        // Never reconnect to the previous run's port, including after a crash.
+        File.Delete(Path.Combine(Profile, "WebDriverBiDiServer.json"));
         File.WriteAllText(Path.Combine(Profile, "user.js"), """
             user_pref("browser.shell.checkDefaultBrowser", false);
             user_pref("browser.startup.page", 0);
@@ -39,6 +42,10 @@ internal sealed class FirefoxHost : IDisposable
             user_pref("browser.tabs.warnOnClose", false);
             user_pref("browser.warnOnQuitShortcut", false);
             user_pref("browser.sessionstore.resume_from_crash", false);
+            user_pref("browser.sessionstore.resume_session_once", false);
+            user_pref("browser.link.open_newwindow", 3);
+            user_pref("browser.link.open_newwindow.restriction", 0);
+            user_pref("browser.formfill.enable", false);
             user_pref("browser.tabs.unloadOnLowMemory", false);
             user_pref("browser.tabs.allowTabDetach", false);
             user_pref("browser.translations.automaticallyPopup", false);
@@ -136,7 +143,6 @@ internal sealed class FirefoxHost : IDisposable
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             finally { process.Dispose(); }
         }
-        try { Directory.Delete(Profile, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        profile.Dispose();
     }
 }

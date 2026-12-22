@@ -168,20 +168,32 @@ internal sealed class PanelBar : Form
             first = active / capacity * capacity;
             LayoutBar();
         }
+        bool returnToPanel = session.Child(active) != null;
+        if (reload.CloseChild != returnToPanel)
+        {
+            reload.CloseChild = returnToPanel;
+            reload.AccessibleName = returnToPanel ? "Zusatzfenster schließen und zum Panel zurückkehren" : reload.Text;
+            tips.SetToolTip(reload, reload.AccessibleName);
+            reload.Invalidate();
+        }
         for (int i = 0; i < tabs.Length; i++)
         {
             var state = session.State(i);
             var b = tabs[i];
-            if (b.Current == (active == i) && b.State == state) continue;
+            string? site = state == PanelState.Blocked ? session.DeniedOrigin(i) :
+                config.Panels[i].Mode == "strict" ? null : session.Origin(i);
+            if (b.Current == (active == i) && b.State == state && b.Site == site) continue;
             b.Current = active == i;
             b.State = state;
-            tips.SetToolTip(b, b.Text + (state switch
+            b.Site = site;
+            b.AccessibleName = b.Text + (site == null ? "" : " · " + site) + (state switch
             {
                 PanelState.Loading => " · Lädt …",
-                PanelState.Blocked => " · Ziel gesperrt. Mit ↻ zurück zur Startseite.",
-                PanelState.Failed => " · Laden fehlgeschlagen. Mit ↻ erneut versuchen.",
+                PanelState.Blocked => " · Ziel gesperrt",
+                PanelState.Failed => " · Laden fehlgeschlagen",
                 _ => ""
-            }));
+            });
+            tips.SetToolTip(b, b.AccessibleName);
             b.Invalidate();
         }
     }
