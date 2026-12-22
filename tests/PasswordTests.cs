@@ -71,23 +71,41 @@ internal static class PasswordTests
         try
         {
             IntPtr dialog = IntPtr.Zero;
+            string lastStatus = "";
+            void Status(string info)
+            {
+                if (info != lastStatus) Console.WriteLine(info);
+                lastStatus = info;
+            }
             bool IsFixture()
             {
                 var foreground = GetForegroundWindow();
                 if (foreground == IntPtr.Zero || launcher.HasExited) return false;
                 GetWindowThreadProcessId(foreground, out int pid);
-                using var process = Process.GetProcessById(pid);
-                if (process.ProcessName != "firefox" || process.StartTime < launcher.StartTime) return false;
-                var window = AutomationElement.FromHandle(foreground);
-                if (window.FindFirst(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.NameProperty, marker)) == null)
+                try
                 {
-                    var entries = window.FindAll(TreeScope.Descendants,
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
-                    if (!entries.Cast<AutomationElement>().Any(e => e.Current.Name.Contains(marker))) return false;
+                    using var process = Process.GetProcessById(pid);
+                    if (!process.ProcessName.Equals("firefox", StringComparison.OrdinalIgnoreCase) ||
+                        process.StartTime < launcher.StartTime)
+                    {
+                        Status("Waiting for the test browser to come forward");
+                        return false;
+                    }
+                    var window = AutomationElement.FromHandle(foreground);
+                    // Some Firefox builds expose the site and user as one accessible
+                    // label rather than a separate ListItem or Text node.
+                    bool page = window.Current.Name.Contains("Passwords") || window.Current.Name.Contains("Passwörter");
+                    var labels = window.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition)
+                        .Cast<AutomationElement>().Where(item => !item.Current.IsPassword).ToArray();
+                    bool own = labels.Any(item => item.Current.Name.Contains(marker, StringComparison.OrdinalIgnoreCase));
+                    bool loopback = labels.Any(item => item.Current.Name.Contains("127.0.0.1"));
+                    Status($"Manager title matched={page}, nodes={labels.Length}, loopback={loopback}, marker={own}");
+                    if (!own || !loopback) return false;
+                    dialog = foreground;
+                    return true;
                 }
-                dialog = foreground;
-                return true;
+                catch (Exception ex) when (ex is ElementNotAvailableException or ArgumentException or COMException)
+                { return false; }
             }
             check(Eventually(IsFixture), "native management window displays the unique loopback fixture");
             bool ClickRemove(bool confirm)
@@ -98,6 +116,7 @@ internal static class PasswordTests
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
                     .Cast<AutomationElement>().Where(item => !item.Current.IsOffscreen && item.Current.IsEnabled).ToList();
                 bool HasLabel(params string[] labels) => controls.Any(item => labels.Contains(item.Current.Name));
+                Status("Test profile actions: " + string.Join(", ", controls.Select(item => item.Current.Name)));
                 if (confirm != HasLabel("Cancel", "Abbrechen")) return false;
                 var buttons = controls.Where(item => item.Current.Name is "Remove" or "Delete" or "Entfernen" or "Löschen").ToList();
                 if (buttons.Count != 1 || !buttons[0].TryGetCurrentPattern(InvokePattern.Pattern, out var pattern)) return false;
@@ -183,6 +202,14 @@ internal static class PasswordTests
                 }
             }
         }
-        finally { root.Delete(true); }
+        finally
+        {
+            // Firefox's content processes can still be releasing file handles.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { root.Delete(true); break; }
+                catch (IOException) when (attempt < 40) { Thread.Sleep(125); }
+            }
+        }
     }
 }
