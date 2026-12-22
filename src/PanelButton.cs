@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 
 namespace PanelPilot;
@@ -9,8 +10,11 @@ internal sealed class PanelButton : Button
     internal static readonly Color Accent = Color.FromArgb(85, 229, 198);
     readonly Symbol symbol;
     bool hover;
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal bool Current { get; set; }
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal int Number { get; set; }
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal PanelState State { get; set; } = PanelState.Ready;
 
     internal PanelButton(string title, Symbol symbol)
