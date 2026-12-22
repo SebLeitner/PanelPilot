@@ -31,6 +31,9 @@ jobs:
       - name: Build and test
         shell: cmd
         run: build.cmd
+      - name: Test Firefox save prompt and autofill on a disposable loopback form
+        shell: pwsh
+        run: dotnet run --no-build -c Release --project tests -- --passwords
       - name: Check startup without the simulator SDK
         shell: pwsh
         run: dotnet run --no-build -c Release --project tests -- --without-sdk

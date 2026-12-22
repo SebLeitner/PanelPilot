@@ -20,6 +20,11 @@ internal static class Tests
                 PackageTest.Run(output, Check);
             else if (args is ["--sessions"])
                 NavigationTests.RunAsync(Check).GetAwaiter().GetResult();
+            else if (args is ["--passwords"])
+            {
+                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+                PasswordTests.Run(Check);
+            }
             else if (args is ["--without-sdk"])
             {
                 using var clock = new SimConnectClock();

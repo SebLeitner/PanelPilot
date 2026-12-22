@@ -54,6 +54,15 @@ internal sealed class Fixture : IDisposable
                 string body = path switch
                 {
                     "/a" => "<title>A</title><input><script>fetch('/data').then(r=>r.text()).then(t=>document.body.dataset.loaded=t)</script>",
+                    "/signin" => """
+                        <!doctype html><title>Local form</title>
+                        <form method="post" action="/done">
+                            <label>Test user<input id="user" name="user" autocomplete="username"></label>
+                            <label>Test field<input type="password" name="password" autocomplete="current-password"></label>
+                            <button>Continue</button>
+                        </form>
+                        """,
+                    "/done" => "<title>Local result</title><p>Done</p>",
                     "/b" => "<title>B</title>",
                     "/data" => "yes",
                     "/home" => $"<title>{(remembered ? "Restored" : "First visit")}</title>" +
