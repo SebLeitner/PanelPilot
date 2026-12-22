@@ -83,7 +83,9 @@ internal static class PackageTest
                 check(browser.ProcessName.Equals("firefox", StringComparison.OrdinalIgnoreCase), "Firefox receives initial keyboard focus");
                 Point inside = Screen.FromHandle(bar).Bounds.Location + new Size(10, 10);
                 bool BarVisible() => GetAncestor(WindowFromPoint(inside), 2) == bar;
-                check(Eventually(BarVisible), "toolbar remains clickable above Firefox");
+                bool visible = Eventually(BarVisible);
+                Console.WriteLine($"At {inside} root={GetAncestor(WindowFromPoint(inside), 2)} bar={bar} browser={kiosk} fg={GetForegroundWindow()}");
+                check(visible, "toolbar remains clickable above Firefox");
 
                 // Match SimulatorSeatControl: restore the root, then activate the last popup.
                 ShowWindowAsync(bar, 6);

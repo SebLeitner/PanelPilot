@@ -15,7 +15,6 @@ internal sealed class PanelBar : Form
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int command);
-    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
 
     readonly FirefoxHost host;
     readonly PanelSession session;
@@ -107,14 +106,16 @@ internal sealed class PanelBar : Form
         if (foreground == host.Window && !IsIconic(host.Window))
         {
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            // Raise only the toolbar, without taking focus from a text field in Firefox.
-            // Do not set TopMost: other applications must be able to cover the whole kiosk.
-            const uint noSize = 1, noMove = 2, noActivate = 16, previous = 3;
-            if (GetWindow(host.Window, previous) != Handle)
-                SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, noSize | noMove | noActivate);
+            // Firefox's fullscreen window may itself sit in the topmost band.
+            // Keep the bar there only while this particular kiosk has the focus.
+            if (!TopMost) TopMost = true;
         }
-        else if (IsIconic(host.Window) && foreground != Handle && WindowState != FormWindowState.Minimized)
-            WindowState = FormWindowState.Minimized;
+        else
+        {
+            if (TopMost) TopMost = false;
+            if (IsIconic(host.Window) && foreground != Handle && WindowState != FormWindowState.Minimized)
+                WindowState = FormWindowState.Minimized;
+        }
     }
 
     async Task ExecuteAsync(Func<Task> action)
