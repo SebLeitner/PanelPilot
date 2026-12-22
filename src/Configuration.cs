@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace PanelPilot;
 
-internal sealed record Configuration(PanelSpec[] Panels, int? Monitor = null, bool PersistSession = false)
+internal sealed record Configuration(PanelSpec[] Panels, int? Monitor = null, bool PersistSession = false,
+    bool PasswordManager = false, bool AutoFillPasswords = false)
 {
     internal static Configuration Parse(string json)
     {
@@ -17,6 +18,10 @@ internal sealed record Configuration(PanelSpec[] Panels, int? Monitor = null, bo
             throw new InvalidDataException("Mindestens ein Eintrag unter „panels“ ist erforderlich.");
         if (config.Monitor < 1)
             throw new InvalidDataException("„monitor“ muss eine positive Zahl sein.");
+        if (config.PasswordManager && !config.PersistSession)
+            throw new InvalidDataException("Für die Firefox-Passwortverwaltung bitte auch „persistSession“ auf true setzen.");
+        if (config.AutoFillPasswords && !config.PasswordManager)
+            throw new InvalidDataException("Zum automatischen Ausfüllen bitte „passwordManager“ aktivieren oder „autoFillPasswords“ ausschalten.");
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < config.Panels.Length; i++)

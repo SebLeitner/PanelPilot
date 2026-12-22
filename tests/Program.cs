@@ -110,7 +110,7 @@ internal static class Tests
             new PanelSpec("Borduhr", "demo:clock")
         ]);
         string profile;
-        using (var host = new FirefoxHost())
+        using (var host = new FirefoxHost(config))
         {
             profile = host.Profile;
             var session = new PanelSession(host, config);

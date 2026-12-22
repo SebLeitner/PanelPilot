@@ -54,14 +54,16 @@ internal static class PackageTest
         return IntPtr.Zero;
     }
 
-    static void CheckSetup(string output, string exe, Action<bool, string> check)
+    static void CheckSetup(string output, string exe, Action<bool, string> check, bool charts)
     {
         string folder = Path.GetDirectoryName(exe)!;
         string path = Path.Combine(folder, "panels.json");
         string original = File.ReadAllText(path);
-        const string option = "--setup-simbrief";
-        check(File.ReadAllText(Path.Combine(output, "SimBrief-einrichten.cmd")).Contains(option) &&
-            File.Exists(Path.Combine(output, "panels.simbrief.json")), "setup shortcut and example included");
+        string option = charts ? "--setup-navigraph" : "--setup-simbrief";
+        string name = charts ? "Navigraph" : "SimBrief";
+        check(File.ReadAllText(Path.Combine(output, $"{name}-einrichten.cmd")).Contains(option) &&
+            File.Exists(Path.Combine(output, $"panels.{name.ToLowerInvariant()}.json")), $"{name} shortcut and example included");
+        var backups = Directory.GetFiles(folder, "panels.json.*.bak");
 
         // Test an in-place upgrade with just the EXE, without a separate template file.
         using var setup = Process.Start(new ProcessStartInfo(exe, option) { UseShellExecute = false })!;
@@ -83,16 +85,17 @@ internal static class PackageTest
                 }
                 return false;
             }
-            check(Eventually(() => Reply("PanelPilot · SimBrief einrichten", true)), "packaged setup asks before editing");
-            bool written = Eventually(() => Directory.GetFiles(folder, "panels.json.*.bak").Length == 1);
+            check(Eventually(() => Reply($"PanelPilot · {name} einrichten", true)), "packaged setup asks before editing");
+            bool written = Eventually(() => Directory.GetFiles(folder, "panels.json.*.bak").Length == backups.Length + 1);
             setup.Refresh();
             Console.WriteLine($"Setup window: {setup.MainWindowTitle}, finished: {setup.HasExited}");
             check(written, "setup persisted changes before confirmation");
             var result = PanelPilot.Configuration.Parse(File.ReadAllText(path));
-            check(result.PersistSession && result.Panels.Length == 3 && result.Panels[^1].Mode == "domain" &&
-                File.ReadAllText(Directory.GetFiles(folder, "panels.json.*.bak").Single()) == original,
-                "packaged setup adds SimBrief and keeps a backup");
-            check(Eventually(() => Reply("PanelPilot · SimBrief eingerichtet", false)), "packaged setup confirms success");
+            check(result.PersistSession && result.PasswordManager == charts && result.AutoFillPasswords == charts &&
+                result.Panels.Length == (charts ? 4 : 3) && result.Panels[^1].Mode == "domain" &&
+                File.ReadAllText(Directory.GetFiles(folder, "panels.json.*.bak").Except(backups).Single()) == original,
+                $"packaged setup adds {name} and keeps a backup");
+            check(Eventually(() => Reply($"PanelPilot · {name} eingerichtet", false)), "packaged setup confirms success");
             check(setup.WaitForExit(5000) && setup.ExitCode == 0, "packaged setup exits on dismissal");
         }
         finally
@@ -174,7 +177,10 @@ internal static class PackageTest
                     app.WaitForExit(5000);
                 }
             }
-            CheckSetup(output, exe, check);
+            CheckSetup(output, exe, check, charts: false);
+            CheckSetup(output, exe, check, charts: true);
+            check(File.ReadAllText(Path.Combine(output, "Passwoerter-verwalten.cmd")).Contains("--manage-passwords"),
+                "native management shortcut included");
         }
         finally { temp.Delete(true); }
     }

@@ -14,8 +14,18 @@ internal static class Program
                 SimBriefSetup.Show(path);
                 return;
             }
+            if (args is ["--setup-navigraph"])
+            {
+                SimBriefSetup.ShowNavigraph(path);
+                return;
+            }
+            if (args is ["--manage-passwords"])
+            {
+                FirefoxHost.ManagePasswords();
+                return;
+            }
             var config = Configuration.Parse(File.ReadAllText(path));
-            using var host = new FirefoxHost(config.PersistSession);
+            using var host = new FirefoxHost(config);
             var session = new PanelSession(host, config);
             Task.Run(async () =>
             {

@@ -19,4 +19,7 @@ if not defined KEEP copy /y panels.example.json "%OUT%\panels.json" >nul || exit
 copy /y "README.md" "%OUT%\" >nul || exit /b 1
 copy /y "SimBrief-einrichten.cmd" "%OUT%\" >nul || exit /b 1
 copy /y "panels.simbrief.json" "%OUT%\" >nul || exit /b 1
+copy /y "Navigraph-einrichten.cmd" "%OUT%\" >nul || exit /b 1
+copy /y "Passwoerter-verwalten.cmd" "%OUT%\" >nul || exit /b 1
+copy /y "panels.navigraph.json" "%OUT%\" >nul || exit /b 1
 echo Fertig: %OUT%\PanelPilot.exe

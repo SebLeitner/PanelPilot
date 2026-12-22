@@ -25,32 +25,47 @@ internal static class SimBriefSetup
             "PanelPilot · SimBrief eingerichtet", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    static bool IsSimBrief(PanelSpec panel)
+    internal static void ShowNavigraph(string file)
+    {
+        var choice = MessageBox.Show(
+            "SimBrief und Navigraph Charts einrichten und Anmeldungen im eigenen Firefox-Profil behalten?\n\n" +
+            "Fehlende Panels werden ergänzt. Vor Änderungen wird die bisherige panels.json gesichert. " +
+            "Die Einstellungen gelten für alle Panels dieses Ordners.\n\n" +
+            "Ja – Firefox fragt beim Anmelden nach dem Speichern und füllt gespeicherte Zugangsdaten automatisch aus.\n" +
+            "Nein – Nur Sitzungen behalten. Speichern und automatisches Ausfüllen ausschalten.\n" +
+            "Abbrechen – Keine Änderungen.",
+            "PanelPilot · Navigraph einrichten", MessageBoxButtons.YesNoCancel,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+        if (choice is not (DialogResult.Yes or DialogResult.No)) return;
+        var backup = Apply(file, choice == DialogResult.Yes ? Setup.WithPasswords : Setup.SessionsOnly);
+        string hint = choice == DialogResult.Yes
+            ? "Bestätige die Speicherabfrage beim Anmelden in Firefox. Zum Verwalten oder Löschen schließe PanelPilot und starte Passwoerter-verwalten.cmd."
+            : "Die Passwortverwaltung ist ausgeschaltet. Bereits gespeicherte Zugangsdaten bleiben erhalten.";
+        MessageBox.Show("Öffne PanelPilot und melde dich bei SimBrief oder Navigraph Charts an.\n\n" + hint +
+            (backup == null ? "" : "\n\nSicherung im Programmordner\n" + Path.GetFileName(backup)),
+            "PanelPilot · Navigraph eingerichtet", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    internal enum Setup { SimBriefOnly, SessionsOnly, WithPasswords }
+
+    static bool Matches(PanelSpec panel, bool charts)
     {
         if (panel.IsDemo) return false;
         var url = new Uri(panel.Url);
-        return url.IsDefaultPort && (url.IdnHost.Equals("simbrief.com", StringComparison.OrdinalIgnoreCase) ||
-            url.IdnHost.EndsWith(".simbrief.com", StringComparison.OrdinalIgnoreCase));
+        if (!url.IsDefaultPort) return false;
+        string host = url.IdnHost;
+        return charts ? host.Equals("charts.navigraph.com", StringComparison.OrdinalIgnoreCase) :
+            host.Equals("simbrief.com", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".simbrief.com", StringComparison.OrdinalIgnoreCase);
     }
 
-    // Only the explicit setup command writes configuration. Keep existing
-    // names, URLs, order, additional permissions and monitor selection.
-    internal static string? Apply(string file)
+    static void MergePanel(JsonArray panels, Configuration current, PanelSpec preset, bool charts)
     {
-        using var resource = typeof(SimBriefSetup).Assembly.GetManifestResourceStream("PanelPilot.SimBrief.json")!;
-        using var reader = new StreamReader(resource);
-        string template = reader.ReadToEnd();
-        var preset = Configuration.Parse(template).Panels[0];
-        string? input = File.Exists(file) ? File.ReadAllText(file) : null;
-        var current = Configuration.Parse(input ?? template);
-        var root = JsonNode.Parse(input ?? template)!.AsObject();
-        var panels = root["panels"]!.AsArray();
-        root["persistSession"] = true;
         bool found = false;
         for (int i = 0; i < current.Panels.Length; i++)
         {
             var spec = current.Panels[i];
-            if (!IsSimBrief(spec)) continue;
+            if (!Matches(spec, charts)) continue;
             found = true;
             var target = panels[i]!.AsObject();
             if (new Uri(spec.Url).Scheme == "http")
@@ -59,14 +74,37 @@ internal static class SimBriefSetup
             target["domains"] = JsonSerializer.SerializeToNode((spec.Domains ?? [])
                 .Concat(preset.Domains!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         }
-        if (!found)
+        if (found) return;
+        string name = preset.Name;
+        for (int suffix = 2; panels.Any(p => string.Equals((string?)p!["name"], name, StringComparison.OrdinalIgnoreCase)); suffix++)
+            name = $"{preset.Name} {suffix}";
+        panels.Add(new JsonObject
         {
-            var extra = JsonNode.Parse(template)!["panels"]![0]!.DeepClone();
-            string name = preset.Name;
-            for (int suffix = 2; current.Panels.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)); suffix++)
-                name = $"{preset.Name} {suffix}";
-            extra["name"] = name;
-            panels.Add(extra);
+            ["name"] = name, ["url"] = preset.Url, ["mode"] = preset.Mode,
+            ["domains"] = JsonSerializer.SerializeToNode(preset.Domains)
+        });
+    }
+
+    // Only the explicit setup commands write configuration. The old SimBrief
+    // shortcut must not opt users into password storage or change that choice.
+    internal static string? Apply(string file, Setup setup = Setup.SimBriefOnly)
+    {
+        string resourceName = setup == Setup.SimBriefOnly ? "PanelPilot.SimBrief.json" : "PanelPilot.Navigraph.json";
+        using var resource = typeof(SimBriefSetup).Assembly.GetManifestResourceStream(resourceName)!;
+        using var reader = new StreamReader(resource);
+        string template = reader.ReadToEnd();
+        var presets = Configuration.Parse(template).Panels;
+        string? input = File.Exists(file) ? File.ReadAllText(file) : null;
+        var current = Configuration.Parse(input ?? template);
+        var root = JsonNode.Parse(input ?? template)!.AsObject();
+        var panels = root["panels"]!.AsArray();
+        root["persistSession"] = true;
+        MergePanel(panels, current, presets[0], charts: false);
+        if (setup != Setup.SimBriefOnly)
+        {
+            MergePanel(panels, current, presets[1], charts: true);
+            root["passwordManager"] = setup == Setup.WithPasswords;
+            root["autoFillPasswords"] = setup == Setup.WithPasswords;
         }
 
         if (input != null && JsonNode.DeepEquals(root, JsonNode.Parse(input))) return null;

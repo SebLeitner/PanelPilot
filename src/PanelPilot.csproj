@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>PanelPilot.ico</ApplicationIcon>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Product>PanelPilot</Product>
     <Description>Fullscreen Firefox panel switcher for Windows</Description>
   </PropertyGroup>
@@ -15,6 +15,7 @@
     <InternalsVisibleTo Include="PanelPilot.Tests" />
     <EmbeddedResource Include="Demo.html" />
     <EmbeddedResource Include="../panels.simbrief.json" WithCulture="false" LogicalName="PanelPilot.SimBrief.json" />
+    <EmbeddedResource Include="../panels.navigraph.json" WithCulture="false" LogicalName="PanelPilot.Navigraph.json" />
     <EmbeddedResource Include="PanelPilot.ico" />
     <Content Include="../panels.example.json" Link="panels.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

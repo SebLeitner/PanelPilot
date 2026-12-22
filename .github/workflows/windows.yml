@@ -9,6 +9,9 @@ on:
       - 'panels.example.json'
       - 'panels.simbrief.json'
       - 'SimBrief-einrichten.cmd'
+      - 'panels.navigraph.json'
+      - 'Navigraph-einrichten.cmd'
+      - 'Passwoerter-verwalten.cmd'
   workflow_dispatch:
 
 permissions:

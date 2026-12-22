@@ -4,10 +4,10 @@ using Microsoft.Win32;
 
 namespace PanelPilot;
 
-internal sealed class FirefoxHost(bool persistSession = false, string? profileRoot = null) : IDisposable
+internal sealed class FirefoxHost(Configuration config, string? profileRoot = null) : IDisposable
 {
     internal const int BarHeight = 52;
-    readonly BrowserProfile profile = new(persistSession, profileRoot);
+    readonly BrowserProfile profile = new(config.PersistSession, profileRoot);
     public string Profile => profile.Folder;
     public BidiClient Client { get; } = new();
     public IntPtr Window { get; private set; }
@@ -28,11 +28,15 @@ internal sealed class FirefoxHost(bool persistSession = false, string? profileRo
             throw new FileNotFoundException("Mozilla Firefox wurde nicht gefunden. Bitte die aktuelle Firefox-Desktopversion installieren.");
     }
 
-    void PrepareProfile()
+    // Explicitly set both preferences on every run. Firefox's remote mode has
+    // its own defaults and the persistent profile may have an older setting.
+    internal void PrepareProfile()
     {
         // Never reconnect to the previous run's port, including after a crash.
         File.Delete(Path.Combine(Profile, "WebDriverBiDiServer.json"));
-        File.WriteAllText(Path.Combine(Profile, "user.js"), """
+        bool remember = config.PersistSession && config.PasswordManager;
+        bool fill = remember && config.AutoFillPasswords;
+        File.WriteAllText(Path.Combine(Profile, "user.js"), $$"""
             user_pref("browser.shell.checkDefaultBrowser", false);
             user_pref("browser.startup.page", 0);
             user_pref("browser.startup.homepage", "about:blank");
@@ -49,7 +53,9 @@ internal sealed class FirefoxHost(bool persistSession = false, string? profileRo
             user_pref("browser.tabs.unloadOnLowMemory", false);
             user_pref("browser.tabs.allowTabDetach", false);
             user_pref("browser.translations.automaticallyPopup", false);
-            user_pref("signon.rememberSignons", false);
+            user_pref("signon.rememberSignons", {{JsonSerializer.Serialize(remember)}});
+            user_pref("signon.autofillForms", {{JsonSerializer.Serialize(fill)}});
+            user_pref("signon.autofillForms.http", false);
             user_pref("dom.serviceWorkers.enabled", false);
             user_pref("dom.disable_beforeunload", true);
             user_pref("dom.webnotifications.enabled", false);
@@ -63,6 +69,7 @@ internal sealed class FirefoxHost(bool persistSession = false, string? profileRo
             @-moz-document url("chrome://browser/content/browser.xhtml") {
               #browser { margin-top: {{BarHeight}}px !important; }
               #navigator-toolbox { visibility: collapse !important; }
+              #notification-popup { margin-top: {{BarHeight}}px !important; }
               :root { background-color: #101923 !important; }
             }
             """);
@@ -71,14 +78,36 @@ internal sealed class FirefoxHost(bool persistSession = false, string? profileRo
         demo.CopyTo(file);
     }
 
+    internal static ProcessStartInfo LaunchOptions(string folder, bool managePasswords)
+    {
+        var info = new ProcessStartInfo(FindFirefox()) { UseShellExecute = false };
+        foreach (var arg in new[] { "--no-remote", "--new-instance", "--wait-for-browser",
+                 "--profile", folder })
+            info.ArgumentList.Add(arg);
+        if (!managePasswords)
+        {
+            info.ArgumentList.Add("--remote-debugging-port");
+            info.ArgumentList.Add("0");
+        }
+        info.ArgumentList.Add("--kiosk");
+        info.ArgumentList.Add(managePasswords ? "about:logins" : "about:blank");
+        return info;
+    }
+
+    // Only the explicit local shortcut can enter the native management UI.
+    // No remote connection, page scripts or changes to panel navigation rules.
+    public static void ManagePasswords()
+    {
+        using var owner = new BrowserProfile(true);
+        using var process = Process.Start(LaunchOptions(owner.Folder, true))
+            ?? throw new InvalidOperationException("Die Firefox-Passwortverwaltung konnte nicht starten.");
+        process.WaitForExit();
+    }
+
     public async Task StartAsync()
     {
         PrepareProfile();
-        var info = new ProcessStartInfo(FindFirefox()) { UseShellExecute = false };
-        foreach (var arg in new[] { "--no-remote", "--new-instance", "--wait-for-browser",
-                 "--profile", Profile, "--remote-debugging-port", "0", "--kiosk", "about:blank" })
-            info.ArgumentList.Add(arg);
-        launcher = Process.Start(info) ?? throw new InvalidOperationException("Firefox konnte nicht starten.");
+        launcher = Process.Start(LaunchOptions(Profile, false)) ?? throw new InvalidOperationException("Firefox konnte nicht starten.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(35));
         var port = await ReadPortAsync(timeout.Token);
         await Client.ConnectAsync(port, timeout.Token);

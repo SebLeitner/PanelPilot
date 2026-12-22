@@ -46,6 +46,19 @@ internal static class NavigationTests
         var previous = Configuration.Parse("""{"panels":[{"name":"a","url":"https://a.test"}]}""");
         check(!previous.PersistSession && !previous.Panels[0].Permits("https://a.test/new"),
             "old configuration stays strict and temporary");
+        check(!previous.PasswordManager && !previous.AutoFillPasswords &&
+            !config.PasswordManager && !config.AutoFillPasswords, "persistent sessions alone never opt into passwords");
+        foreach (var setting in new[] {
+            "\"passwordManager\":true", "\"persistSession\":true,\"autoFillPasswords\":true"
+        })
+        {
+            try
+            {
+                Configuration.Parse("{" + setting + ",\"panels\":[{\"name\":\"A\",\"url\":\"demo:clock\"}]}");
+                throw new Exception("Invalid password combination accepted");
+            }
+            catch (InvalidDataException) { check(true, "reject inconsistent password options"); }
+        }
         CheckSetup(check);
     }
 
@@ -84,6 +97,49 @@ internal static class NavigationTests
             File.Delete(path);
             SimBriefSetup.Apply(path);
             check(Configuration.Parse(File.ReadAllText(path)).Panels[0].Mode == "domain", "new configuration from built-in example");
+            File.WriteAllText(path, before);
+            var backup2 = SimBriefSetup.Apply(path, SimBriefSetup.Setup.WithPasswords);
+            string enabled = File.ReadAllText(path);
+            var changed = Configuration.Parse(enabled);
+            check(backup2 != null && File.ReadAllText(backup2) == before && changed.Monitor == 2 &&
+                changed.Panels.Length == 4 && changed.Panels[1].Name == "Flugpläne", "upgrade keeps panels, monitor and backup");
+            check(changed.PersistSession && changed.PasswordManager && changed.AutoFillPasswords, "explicit Firefox save and fill");
+            var charts = changed.Panels[^1];
+            check(charts.Url == "https://charts.navigraph.com/" && charts.Mode == "domain" &&
+                charts.Permits("https://identity.api.navigraph.com/connect/authorize?state=dynamic") &&
+                charts.Permits("https://charts.navigraph.com/return?code=example") &&
+                !charts.Permits("https://navigraph.com.example.test") && !charts.Permits("http://charts.navigraph.com/") &&
+                !charts.Permits("about:logins"), "Charts and provider redirects stay constrained");
+            check(SimBriefSetup.Apply(path, SimBriefSetup.Setup.WithPasswords) == null &&
+                SimBriefSetup.Apply(path) == null && File.ReadAllText(path) == enabled, "idempotent setup including legacy shortcut");
+            SimBriefSetup.Apply(path, SimBriefSetup.Setup.SessionsOnly);
+            changed = Configuration.Parse(File.ReadAllText(path));
+            check(changed.PersistSession && !changed.PasswordManager && !changed.AutoFillPasswords &&
+                changed.Panels.Length == 4, "sessions-only choice turns both options off");
+            File.WriteAllText(path, """
+                {"panels":[{"name":"Karten","url":"https://charts.navigraph.com/flight/42","mode":"domain",
+                "domains":["https://also.test"]},{"name":"Navigraph","url":"https://navigraph.com/"}]}
+                """);
+            SimBriefSetup.Apply(path, SimBriefSetup.Setup.WithPasswords);
+            changed = Configuration.Parse(File.ReadAllText(path));
+            check(changed.Panels.Length == 3 && changed.Panels[0].Name == "Karten" &&
+                changed.Panels[0].Url.EndsWith("/flight/42") && changed.Panels[0].Permits("https://also.test/path") &&
+                changed.Panels[1].Mode == "strict", "only Charts entries merge and retain custom routes");
+            File.Delete(path);
+            SimBriefSetup.Apply(path, SimBriefSetup.Setup.SessionsOnly);
+            changed = Configuration.Parse(File.ReadAllText(path));
+            check(changed.Panels.Length == 4 && !changed.PasswordManager && !changed.AutoFillPasswords,
+                "fresh no-password setup overrides preset defaults");
+            foreach (var (save, fill) in new[] { (true, true), (true, false), (false, false) })
+            {
+                var location = Directory.CreateDirectory(Path.Combine(folder.FullName, "options")).FullName;
+                using var settings = new FirefoxHost(changed with { PasswordManager = save, AutoFillPasswords = fill }, location);
+                settings.PrepareProfile();
+                var js = File.ReadAllText(Path.Combine(settings.Profile, "user.js"));
+                check(js.Contains($"user_pref(\"signon.rememberSignons\", {save.ToString().ToLowerInvariant()});") &&
+                    js.Contains($"user_pref(\"signon.autofillForms\", {fill.ToString().ToLowerInvariant()});") &&
+                    js.Contains("user_pref(\"signon.autofillForms.http\", false);"), $"Firefox preferences save={save}, fill={fill}");
+            }
         }
         finally { folder.Delete(true); }
     }
@@ -116,12 +172,12 @@ internal static class NavigationTests
         try
         {
             string folder;
-            using (var host = new FirefoxHost(true, root.FullName))
+            using (var host = new FirefoxHost(config, root.FullName))
             {
                 folder = host.Profile;
                 try
                 {
-                    using var duplicate = new FirefoxHost(true, root.FullName);
+                    using var duplicate = new FirefoxHost(config, root.FullName);
                     throw new Exception("Duplicate persistent profile opened");
                 }
                 catch (InvalidOperationException) { check(true, "second instance refuses busy profile"); }
@@ -185,7 +241,7 @@ internal static class NavigationTests
             File.WriteAllText(Path.Combine(folder, "WebDriverBiDiServer.json"), """{"ws_port":1}""");
             foreach (bool persistent in new[] { true, false })
             {
-                using var host = new FirefoxHost(persistent, root.FullName);
+                using var host = new FirefoxHost(config with { PersistSession = persistent }, root.FullName);
                 await host.StartAsync();
                 var session = new PanelSession(host, config with { PersistSession = persistent });
                 await session.OpenAsync();
