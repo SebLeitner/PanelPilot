@@ -13,17 +13,37 @@ PanelPilot öffnet deine Webpanels in Firefox im Vollbild. Oben bleibt eine schm
 
 Mit **↻** öffnest du die konfigurierte Startadresse des gewählten Panels erneut. **×** rechts oben fragt vor dem Beenden nach. **Alt+F4** schließt das Fenster ebenfalls. Nicht gespeicherte Eingaben gehen beim Neuladen oder Beenden verloren.
 
-## SimBrief und Navigraph einrichten
+## Navigraph Charts und SimBrief einrichten
 
-Ab Version 0.3.0 kannst du dich direkt im SimBrief-Panel anmelden. Die Leiste bleibt im Vollbild sichtbar. Du brauchst keine Adressleiste und musst für die Anmeldung keine beliebigen Webseiten freigeben.
+Version 0.4.0 öffnet [Navigraph Charts](https://charts.navigraph.com/) und [SimBrief](https://www.simbrief.com/home/) als getrennte Firefox-Tabs in der oberen Leiste. Beide verwenden das eigene PanelPilot-Profil. Der Zugriff auf Charts hängt von deinem Navigraph-Konto ab.
 
-1. Beende PanelPilot und entpacke das neue ZIP in einen separaten Ordner. Bei einem Update kopierst du **nur** `PanelPilot.exe` und `SimBrief-einrichten.cmd` in deinen bisherigen Programmordner. Lass deine `panels.json` und eine eventuell vorhandene `SimConnect.dll` dort liegen.
-2. Starte in diesem Ordner einmal **SimBrief-einrichten.cmd** per Doppelklick und bestätige mit **Ja**. Die Einrichtung sichert die bisherige Datei als `panels.json.<Zeitstempel>.bak`. Sie ergänzt vorhandene SimBrief-Panels oder fügt eines hinzu. Die übrigen Panels, die Reihenfolge und der Monitor bleiben erhalten.
-3. Öffne **PanelPilot.exe**, wechsle zu **SimBrief** und klicke auf **Sign In**. Melde dich über Navigraph an. Die Sitzung kann auch nach einem Neustart weiterlaufen, solange der Anbieter sie akzeptiert.
+1. Beende PanelPilot und entpacke das ZIP in einen separaten Ordner. Bei einem Update kopierst du **PanelPilot.exe**, **Navigraph-einrichten.cmd** und **Passwoerter-verwalten.cmd** in deinen bisherigen Programmordner. Behalte deine eigene `panels.json` und eine eventuell vorhandene `SimConnect.dll`.
+2. Starte dort **Navigraph-einrichten.cmd**. Wähle **Ja** für die Firefox-Passwortverwaltung mit automatischem Ausfüllen oder **Nein** für die reine Sitzungsspeicherung. **Abbrechen** lässt alles unverändert.
+3. Starte **PanelPilot.exe** und melde dich im gewünschten Panel über Navigraph an. Bestätige **Speichern** in Firefox, wenn du den Zugang behalten möchtest. Falls du schon angemeldet bist, fragt Firefox erst wieder bei einer Anmeldung mit Passwort.
+4. Über die Leiste wechselst du zwischen Charts und SimBrief. Die zweite Seite kann erneut eine Bestätigung, ein Passwort oder einen zweiten Faktor verlangen.
 
-Die Einrichtung erlaubt im SimBrief-Panel HTTPS auf `simbrief.com`, `navigraph.com` und deren Subdomains. Vorhandene zusätzliche Freigaben bleiben erhalten. Sie aktiviert außerdem `persistSession` für **alle Panels** dieses Programmordners. Wenn du die Sitzung nach dem Beenden verwerfen möchtest, übernimm nur den SimBrief-Eintrag unter `panels` aus [panels.simbrief.json](panels.simbrief.json) in deine Konfiguration. Die Beispieldatei enthält auch Borduhr und Notizblock.
+Die Einrichtung sichert die bisherige Datei vor einer Änderung als `panels.json.<Zeitstempel>.bak`. Sie ergänzt fehlende Panels und behält Namen, eigene Startpfade, Reihenfolge, weitere Freigaben und Monitorwahl bei. Das Charts-Panel erlaubt HTTPS auf `navigraph.com` und dessen Subdomains. Das SimBrief-Panel erlaubt zusätzlich HTTPS auf `simbrief.com` und dessen Subdomains. Beide verwenden den Modus `domain`. Die vollständige Vorlage steht in [panels.navigraph.json](panels.navigraph.json).
+
+Willst du nur SimBrief hinzufügen, verwende **SimBrief-einrichten.cmd**. Dieser Helfer aktiviert die Sitzungsspeicherung und behält bestehende Einstellungen zur Passwortverwaltung bei. Eine einzelne Paneldefinition kannst du auch aus [panels.simbrief.json](panels.simbrief.json) übernehmen.
 
 Zeigt die Leiste **Gesperrt**, halte den Mauszeiger über das Panel. Der Hinweis nennt das blockierte Ziel ohne Pfad und Anmeldeparameter. Prüfe das Ziel, bevor du es freigibst.
+
+## Passwörter verwalten
+
+Schließe PanelPilot und starte **Passwoerter-verwalten.cmd** im selben Ordner. Der Helfer öffnet die [Firefox-Passwortverwaltung](https://support.mozilla.org/de/kb/verwalten-zugangsdaten-firefox-passwortverwaltung) des PanelPilot-Profils ohne WebDriver. Dort kannst du Einträge hinzufügen, ändern oder löschen. Schließe die Verwaltung mit **Alt+F4**, bevor du PanelPilot neu startest.
+
+Die drei Schalter gelten gemeinsam für **alle Panels** dieses Programmordners. In bisherigen Konfigurationen bleiben die Passwortfunktionen aus, bis du sie aktivierst.
+
+| Gewünschtes Verhalten | `persistSession` | `passwordManager` | `autoFillPasswords` |
+| --- | --- | --- | --- |
+| Temporäres Profil | `false` | `false` | `false` |
+| Nur Sitzung behalten | `true` | `false` | `false` |
+| Speichern anbieten, Zugang selbst auswählen | `true` | `true` | `false` |
+| Speichern anbieten und automatisch ausfüllen | `true` | `true` | `true` |
+
+Firefox ordnet gespeicherte Anmeldungen der jeweiligen Website zu. Das automatische Ausfüllen schickt das Formular nicht selbst ab. Bei fremden Anmeldeanbietern, mehreren Konten oder besonderen Formularen kann eine manuelle Auswahl nötig sein. Verwende die Speicherung nur auf einem vertrauenswürdigen Windows-Konto.
+
+Das Ausschalten der Optionen lässt gespeicherte Einträge bestehen. Zum vollständigen Abmelden melde dich bei der Website ab und lösche bei Bedarf den gespeicherten Zugang in der Passwortverwaltung. Eine laufende Sitzung kann auch nach dem Löschen des Passworts gültig bleiben.
 
 ## Aktualisieren und über SimulatorSeatControl fokussieren
 
@@ -70,6 +90,8 @@ Schließe PanelPilot und öffne `panels.json` neben der EXE mit dem Editor. Spei
 | `allow` | Optionale zusätzliche exakte Zieladressen für genau dieses Panel, etwa für eine Weiterleitung. Keine Platzhalter. |
 | `domains` | Optionale Liste weiterer erlaubter Server im Modus `domain`. Gib das Protokoll und bei Bedarf den Port an. |
 | `persistSession` | Auf derselben Ebene wie `panels`. Mit `true` behält Firefox das eigene PanelPilot-Profil nach dem Beenden. Standard ist `false`. |
+| `passwordManager` | Aktiviert die Speicherabfrage von Firefox. Erfordert `persistSession` und ist standardmäßig aus. |
+| `autoFillPasswords` | Erlaubt Firefox, passende Anmeldefelder automatisch auszufüllen. Erfordert `passwordManager` und ist standardmäßig aus. |
 | `monitor` | Optionale Zahl auf derselben Ebene wie `panels`. `"monitor": 2` verwendet den zweiten Bildschirm in der Reihenfolge von Windows Forms. Diese kann von den Nummern der Windows-Anzeigeeinstellungen abweichen. Ohne Angabe bleibt Firefox auf seinem Startbildschirm. |
 
 Wenn die Namen nicht mehr in die Leiste passen, blätterst du mit den Pfeilen. Die Zahl links im Panel zeigt dessen Position an. **…** bedeutet, dass es lädt, **×** markiert ein gesperrtes Ziel und **!** einen Ladefehler. Prüfe bei Problemen die Adresse, den Port und ob der Dienst läuft. Danach kannst du es mit **↻** erneut versuchen.
@@ -90,11 +112,11 @@ Bei `domain` und `free` zeigt die aktive Schaltfläche den aktuellen Server an. 
 
 ## Wo liegen meine Daten?
 
-Firefox läuft mit Gecko im [Kioskmodus](https://support.mozilla.org/de/kb/firefox-unternehmens-kiosk-modus). Dein normales Firefox-Profil, seine Erweiterungen und deine vorhandenen Tabs bleiben getrennt. PanelPilot übernimmt keine Anmeldungen aus deinem normalen Firefox. Die Passwortspeicherung im PanelPilot-Profil ist deaktiviert.
+Firefox läuft mit Gecko im [Kioskmodus](https://support.mozilla.org/de/kb/firefox-unternehmens-kiosk-modus). Dein normales Firefox-Profil, seine Erweiterungen und deine vorhandenen Tabs bleiben getrennt. PanelPilot übernimmt keine Anmeldungen aus deinem normalen Firefox. Firefox verwaltet gespeicherte Zugangsdaten im eigenen Profil. In der Konfiguration und den Sicherungen stehen nur die Schalter für diese Funktionen.
 
 - Ohne `persistSession` oder mit `false` verwendet PanelPilot ein temporäres Profil und entfernt es beim normalen Beenden.
 - Mit `true` teilen sich alle Panels ein eigenes Firefox-Profil pro Windows-Benutzer und Programmordner unter `%LOCALAPPDATA%\PanelPilot\Profiles`. Dort können dauerhafte Cookies, Website-Speicher, Cache und Verlauf erhalten bleiben. Beim Verschieben der EXE in einen neuen Ordner entsteht ein separates Profil.
-- Abmelden kannst du dich auf der jeweiligen Website. Setzt du `persistSession` zurück auf `false`, bleibt das gespeicherte Profil ungenutzt auf der Festplatte. Ein erneutes Aktivieren kann die vorherige Sitzung wieder verfügbar machen.
+- Abmelden kannst du dich auf der jeweiligen Website. Setzt du alle drei Schalter zurück auf `false`, bleibt das gespeicherte Profil ungenutzt auf der Festplatte. Ein erneutes Aktivieren kann die vorherige Sitzung wieder verfügbar machen.
 
 ## Grenzen des Kioskmodus
 
@@ -116,8 +138,9 @@ Das Skript prüft die Konfiguration und die URL-Regeln und erzeugt die eigenstä
 ```powershell
 dotnet run --project tests -c Release -- --firefox
 dotnet run --project tests -c Release -- --sessions
+dotnet run --project tests -c Release -- --passwords
 ```
 
-Die Tests verwenden nur lokale Testseiten. Sie prüfen Vollbild, Platz für die Leiste, Umschalten, Formulareingaben, Datenanfragen und gesperrte Navigationen. Der Sitzungstest simuliert einen Anmeldeanbieter, prüft Weiterleitungen, Pop-ups und die Rückkehr zum Panel sowie Cookies und Websitedaten nach dem Neustart. Ein echtes Navigraph-Konto wird dafür nicht verwendet.
+Die Tests verwenden nur lokale Testseiten. Sie prüfen Vollbild, Platz für die Leiste, Umschalten, Formulareingaben, Datenanfragen und gesperrte Navigationen. Der Sitzungstest simuliert einen Anmeldeanbieter, prüft Weiterleitungen, Pop-ups und die Rückkehr zum Panel sowie Cookies und Websitedaten nach dem Neustart. Der Passworttest verwendet ein isoliertes Testprofil mit erfundenen Formulardaten und prüft die Firefox-Speicherabfrage sowie das Ausfüllen nach einem Neustart. Ein echtes Navigraph-Konto wird dafür nicht verwendet.
 
 Der Windows-Build auf GitHub prüft zusätzlich die Simulatorzeit mit einer nachgebildeten x64-Schnittstelle unter `tests/ClockFixture.c`. Sie liegt ausschließlich im temporären Verzeichnis des Testrechners. Ein weiterer Test startet die veröffentlichte EXE und prüft das Auffinden, Minimieren und Fokussieren über dieselben Windows-Funktionen wie SimulatorSeatControl. Ein Test im laufenden Simulator bleibt separat erforderlich.

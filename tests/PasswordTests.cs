@@ -9,6 +9,8 @@ internal static class PasswordTests
 {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int processId);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr handle, uint message, IntPtr wParam, IntPtr lParam);
 
     static void Pump(int milliseconds)
     {
@@ -31,7 +33,6 @@ internal static class PasswordTests
     {
         var owned = new PropertyCondition(AutomationElement.ProcessIdProperty, pid);
         var button = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
-        var seen = new HashSet<string>();
         return Eventually(() =>
         {
             try
@@ -42,7 +43,6 @@ internal static class PasswordTests
                     {
                         var info = item.Current;
                         if (info.IsOffscreen) continue;
-                        if (seen.Add(info.Name)) Console.WriteLine($"Firefox test button: {info.Name}");
                         if (info.Name is not ("Save" or "Save password" or "Speichern" or "Passwort speichern")) continue;
                         var r = info.BoundingRectangle;
                         if (r.IsEmpty || !info.IsEnabled || r.Top < belowBar) continue;
@@ -62,6 +62,64 @@ internal static class PasswordTests
         });
     }
 
+    // Verify management using only the unique dummy entry that this test just
+    // created. Never reveal, copy or inspect the contents of a password field.
+    static void RemoveTestEntry(string root, string marker, Action<bool, string> check)
+    {
+        using var owner = new BrowserProfile(true, root);
+        using var launcher = Process.Start(FirefoxHost.LaunchOptions(owner.Folder, true))!;
+        try
+        {
+            IntPtr dialog = IntPtr.Zero;
+            bool IsFixture()
+            {
+                var foreground = GetForegroundWindow();
+                if (foreground == IntPtr.Zero || launcher.HasExited) return false;
+                GetWindowThreadProcessId(foreground, out int pid);
+                using var process = Process.GetProcessById(pid);
+                if (process.ProcessName != "firefox" || process.StartTime < launcher.StartTime) return false;
+                var window = AutomationElement.FromHandle(foreground);
+                if (window.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.NameProperty, marker)) == null)
+                {
+                    var entries = window.FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+                    if (!entries.Cast<AutomationElement>().Any(e => e.Current.Name.Contains(marker))) return false;
+                }
+                dialog = foreground;
+                return true;
+            }
+            check(Eventually(IsFixture), "native management window displays the unique loopback fixture");
+            bool ClickRemove(bool confirm)
+            {
+                if (dialog != GetForegroundWindow()) return false;
+                var window = AutomationElement.FromHandle(dialog);
+                var controls = window.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
+                    .Cast<AutomationElement>().Where(item => !item.Current.IsOffscreen && item.Current.IsEnabled).ToList();
+                bool HasLabel(params string[] labels) => controls.Any(item => labels.Contains(item.Current.Name));
+                if (confirm != HasLabel("Cancel", "Abbrechen")) return false;
+                var buttons = controls.Where(item => item.Current.Name is "Remove" or "Delete" or "Entfernen" or "Löschen").ToList();
+                if (buttons.Count != 1 || !buttons[0].TryGetCurrentPattern(InvokePattern.Pattern, out var pattern)) return false;
+                ((InvokePattern)pattern).Invoke();
+                return true;
+            }
+            check(Eventually(() => ClickRemove(false)), "native removal offered for synthetic entry");
+            check(Eventually(() => ClickRemove(true)), "Firefox asks for confirmation before deleting fixture");
+            Pump(1200);
+            check(PostMessage(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero) && launcher.WaitForExit(15000),
+                "password management window closes normally");
+        }
+        finally
+        {
+            if (!launcher.HasExited)
+            {
+                launcher.Kill(entireProcessTree: true);
+                launcher.WaitForExit(5000);
+            }
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         using var site = new Fixture();
@@ -70,8 +128,10 @@ internal static class PasswordTests
         {
             var preset = new Configuration([new PanelSpec("Local", site.Url + "signin", Mode: "domain")],
                 PersistSession: true, PasswordManager: true, AutoFillPasswords: true);
-            foreach (string step in new[] { "save", "fill", "manual" })
+            string marker = "fixture" + Guid.NewGuid().ToString("N")[..12];
+            foreach (string step in new[] { "save", "fill", "manual", "removed" })
             {
+                if (step == "removed") RemoveTestEntry(root.FullName, marker, check);
                 var config = preset with { AutoFillPasswords = step != "manual" };
                 using var host = new FirefoxHost(config, root.FullName);
                 var session = new PanelSession(host, config);
@@ -99,7 +159,7 @@ internal static class PasswordTests
                     check(!Filled() && Test("document.querySelector('#user').focus(); document.activeElement.id === 'user'"),
                         "isolated profile starts with blank local form");
                     // Type synthetic test data through Firefox's normal user input path.
-                    var keys = "sample\uE004local-example-only\uE007".SelectMany(c => new[] {
+                    var keys = (marker + "\uE004local-example-only\uE007").SelectMany(c => new[] {
                         new { type = "keyDown", value = c.ToString() }, new { type = "keyUp", value = c.ToString() }
                     }).ToArray();
                     host.Client.CallAsync("input.performActions", new {
@@ -118,7 +178,8 @@ internal static class PasswordTests
                 {
                     Pump(2000);
                     check(Test("document.querySelectorAll('input:autofill').length === 0"),
-                        "manual mode leaves both fields blank on the same form");
+                        step == "manual" ? "manual mode leaves both fields blank on the same form" :
+                        "with autofill re-enabled the removed test login is gone");
                 }
             }
         }
