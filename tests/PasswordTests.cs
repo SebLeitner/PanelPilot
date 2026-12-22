@@ -82,12 +82,6 @@ internal static class PasswordTests
         try
         {
             IntPtr dialog = IntPtr.Zero;
-            string lastStatus = "";
-            void Status(string info)
-            {
-                if (info != lastStatus) Console.WriteLine(info);
-                lastStatus = info;
-            }
             bool IsFixture()
             {
                 var foreground = GetForegroundWindow();
@@ -98,10 +92,7 @@ internal static class PasswordTests
                     using var process = Process.GetProcessById(pid);
                     if (!process.ProcessName.Equals("firefox", StringComparison.OrdinalIgnoreCase) ||
                         process.StartTime < launcher.StartTime)
-                    {
-                        Status("Waiting for the test browser to come forward");
                         return false;
-                    }
                     var window = AutomationElement.FromHandle(foreground);
                     // Some Firefox builds expose the site and user as one accessible
                     // label rather than a separate ListItem or Text node.
@@ -111,12 +102,7 @@ internal static class PasswordTests
                     var names = labels.Select(item => item.Current.Name).ToArray();
                     bool own = names.Any(name => name.Contains(marker, StringComparison.OrdinalIgnoreCase));
                     bool loopback = names.Any(name => name.Contains("127.0.0.1"));
-                    bool oneMatch = names.Any(name => name.Contains("1 of 1 password") || name.Contains("1 von 1 Passwort"));
-                    var controls = labels.Where(item => item.Current.ControlType == ControlType.Button &&
-                        !item.Current.IsOffscreen).Select(item => item.Current.Name);
-                    Status($"Manager title={page}, local={loopback}, marker={own}, matched={oneMatch}, " +
-                        $"actions={string.Join(", ", controls)}");
-                    if (!page || !loopback || !(oneMatch || own)) return false;
+                    if (!page || !loopback || !own) return false;
                     dialog = foreground;
                     return true;
                 }
@@ -124,6 +110,7 @@ internal static class PasswordTests
                 { return false; }
             }
             check(Eventually(IsFixture), "native management window displays the unique loopback fixture");
+            int[]? initialButton = null;
             bool ClickRemove(bool confirm)
             {
                 if (dialog != GetForegroundWindow()) return false;
@@ -132,10 +119,13 @@ internal static class PasswordTests
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))
                     .Cast<AutomationElement>().Where(item => !item.Current.IsOffscreen && item.Current.IsEnabled).ToList();
                 bool HasLabel(params string[] labels) => controls.Any(item => labels.Contains(item.Current.Name));
-                Status("Test profile actions: " + string.Join(", ", controls.Select(item => item.Current.Name)));
                 if (confirm != HasLabel("Cancel", "Abbrechen")) return false;
-                var buttons = controls.Where(item => item.Current.Name is "Remove" or "Delete" or "Entfernen" or "Löschen").ToList();
+                // Firefox keeps the original Remove button in the UI Automation
+                // tree when the confirmation dialog appears above it.
+                var buttons = controls.Where(item => item.Current.Name is "Remove" or "Delete" or "Entfernen" or "Löschen")
+                    .Where(item => !confirm || !item.GetRuntimeId().SequenceEqual(initialButton!)).ToList();
                 if (buttons.Count != 1 || !buttons[0].TryGetCurrentPattern(InvokePattern.Pattern, out var pattern)) return false;
+                if (!confirm) initialButton = buttons[0].GetRuntimeId();
                 ((InvokePattern)pattern).Invoke();
                 return true;
             }
