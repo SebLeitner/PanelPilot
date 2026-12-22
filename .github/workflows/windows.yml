@@ -1,0 +1,39 @@
+name: Windows x64
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'build.cmd'
+      - 'panels.example.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and test
+        shell: cmd
+        run: build.cmd
+      - name: Test Firefox kiosk with local panels
+        shell: pwsh
+        run: |
+          $firefox = Join-Path $env:ProgramFiles "Mozilla Firefox\firefox.exe"
+          if (!(Test-Path $firefox)) { throw "Firefox missing on runner" }
+          (Get-Item $firefox).VersionInfo.ProductVersion
+          dotnet run --no-build -c Release --project tests -- --firefox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PanelPilot-win-x64
+          path: out/win-x64/
+          if-no-files-found: error
