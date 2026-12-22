@@ -67,7 +67,10 @@ internal static class PasswordTests
     static void RemoveTestEntry(string root, string marker, Action<bool, string> check)
     {
         using var owner = new BrowserProfile(true, root);
-        using var launcher = Process.Start(FirefoxHost.LaunchOptions(owner.Folder, true))!;
+        // Restrict the manager's list to this run's randomly named dummy entry.
+        var options = FirefoxHost.LaunchOptions(owner.Folder, true);
+        options.ArgumentList[^1] = "about:logins?filter=" + marker;
+        using var launcher = Process.Start(options)!;
         try
         {
             IntPtr dialog = IntPtr.Zero;
@@ -97,10 +100,17 @@ internal static class PasswordTests
                     bool page = window.Current.Name.Contains("Passwords") || window.Current.Name.Contains("Passwörter");
                     var labels = window.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition)
                         .Cast<AutomationElement>().Where(item => !item.Current.IsPassword).ToArray();
-                    bool own = labels.Any(item => item.Current.Name.Contains(marker, StringComparison.OrdinalIgnoreCase));
-                    bool loopback = labels.Any(item => item.Current.Name.Contains("127.0.0.1"));
-                    Status($"Manager title matched={page}, nodes={labels.Length}, loopback={loopback}, marker={own}");
-                    if (!own || !loopback) return false;
+                    var names = labels.Select(item => item.Current.Name).ToArray();
+                    bool own = names.Any(name => name.Contains(marker, StringComparison.OrdinalIgnoreCase));
+                    bool loopback = names.Any(name => name.Contains("127.0.0.1"));
+                    bool oneMatch = names.Any(name => name.Contains("1 of 1 password") || name.Contains("1 von 1 Passwort"));
+                    var controls = labels.Where(item => item.Current.ControlType == ControlType.Button &&
+                        !item.Current.IsOffscreen).Select(item => item.Current.Name);
+                    var known = names.Where(name => name is "No passwords saved" or "No passwords found" or
+                        "Passwords" or "1 password" or "Search Passwords" or "Logins matching search query");
+                    Status($"Manager title={page}, nodes={labels.Length}, local={loopback}, marker={own}, matched={oneMatch}, " +
+                        $"actions={string.Join(", ", controls)}, labels={string.Join(", ", known)}");
+                    if (!page || !(oneMatch || (own && loopback))) return false;
                     dialog = foreground;
                     return true;
                 }
