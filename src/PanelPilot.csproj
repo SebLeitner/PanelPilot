@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>PanelPilot.ico</ApplicationIcon>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Product>PanelPilot</Product>
     <Description>Fullscreen Firefox panel switcher for Windows</Description>
   </PropertyGroup>

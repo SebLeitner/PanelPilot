@@ -97,6 +97,8 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
             sandbox = "PanelPilot",
             arguments = new[] { new { type = "channel", value = new { channel = "panels" } } }
         });
+        await InstallRouteAsync(PanelRoutes.Dispatch);
+        await InstallRouteAsync(PanelRoutes.Charts + "/");
         var flexible = tabs.Where((_, i) => config.Panels[i].Mode != "strict").ToArray();
         if (flexible.Length > 0)
         {
@@ -111,7 +113,7 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
                         if (window !== window.top) return;
                         addEventListener("click", e => {
                             const a = e.composedPath().find(n => n instanceof HTMLAnchorElement);
-                            if (a?.target.toLowerCase() === "_blank") a.target = "_self";
+                            if (!e.defaultPrevented && a?.target.toLowerCase() === "_blank") a.target = "_self";
                         }, true);
                         addEventListener("submit", e => {
                             if (e.target.target?.toLowerCase() === "_blank") e.target.target = "_self";
@@ -123,6 +125,65 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
         }
         await Task.WhenAll(Enumerable.Range(0, tabs.Length).Select(i => LoadAsync(i, false)));
         await SelectAsync(0);
+    }
+
+    async Task InstallRouteAsync(string address)
+    {
+        int destination = PanelRoutes.Destination(config, address);
+        if (destination < 0 || tabs.Length < 2) return;
+        // Only intercept explicit user actions in other top-level panels.
+        // Leave sign-in popups, redirects, forms and programmatic clicks alone.
+        await client.CallAsync("script.addPreloadScript", new
+        {
+            contexts = tabs.Where((_, i) => i != destination).ToArray(),
+            sandbox = "PanelPilot",
+            arguments = new object[] {
+                new { type = "channel", value = new { channel = "panel-link" } },
+            },
+            functionDeclaration = """
+                (send) => {
+                    if (window !== window.top) return;
+                    const dest = new URL(ROUTE_URL);
+                    addEventListener("click", e => {
+                        if (!e.isTrusted || e.defaultPrevented || e.button !== 0 ||
+                            e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                        const a = e.composedPath().find(n => n instanceof HTMLAnchorElement);
+                        if (!a?.href || a.hasAttribute("download")) return;
+                        const url = new URL(a.href);
+                        if (url.origin !== dest.origin || url.username || url.password) return;
+                        if (dest.pathname === "/") {
+                            if (a.target.toLowerCase() !== "_blank") return;
+                        } else if (url.pathname !== dest.pathname && url.pathname !== dest.pathname + "/") return;
+                        e.preventDefault();
+                        send(url.href);
+                    }, true);
+                }
+                """.Replace("ROUTE_URL", JsonSerializer.Serialize(address))
+        });
+    }
+
+    int routing;
+    async Task RouteAsync(int source, string url)
+    {
+        int target = PanelRoutes.Destination(config, url);
+        if (target < 0 || source == target || source != Active ||
+            Interlocked.Exchange(ref routing, 1) != 0) return;
+        try
+        {
+            // Let the user finish a pending login before retrying the link.
+            if (Child(target) == null)
+            {
+                Update(target, PanelState.Loading);
+                await client.CallAsync("browsingContext.navigate",
+                    new { context = tabs[target], url, wait = "none" });
+            }
+            await SelectAsync(target);
+        }
+        catch (Exception) when (host.Running)
+        {
+            if (State(target) != PanelState.Blocked) Update(target, PanelState.Failed);
+        }
+        finally { Volatile.Write(ref routing, 0); }
     }
 
     public async Task SelectAsync(int index)
@@ -194,7 +255,11 @@ internal sealed class PanelSession(FirefoxHost host, Configuration config)
         if (method == "script.message")
         {
             int visible = FindSlot(data.GetProperty("source").GetProperty("context").GetString());
-            if (visible >= 0) Active = visible % tabs.Length;
+            string? channel = data.GetProperty("channel").GetString();
+            if (channel == "panels" && visible >= 0) Active = visible % tabs.Length;
+            if (channel == "panel-link" && visible >= 0 && visible < tabs.Length &&
+                data.GetProperty("data").GetProperty("value").GetString() is string url)
+                _ = RouteAsync(visible, url);
             return;
         }
 

@@ -48,6 +48,7 @@ internal static class Tests
     static void Unit()
     {
         NavigationTests.CheckRules(Check);
+        RouteTests.Run(Check);
         Check(ClockReading.FromSeconds(86400, 0) is { Utc: "00:00:00", Local: "00:00:00" }, "clock midnight");
         Check(ClockReading.FromSeconds(86399.99, 3600.1) is { Utc: "23:59:59", Local: "01:00:00" }, "seconds and time zone rollover");
         foreach (double value in new[] { -1d, 86401d, double.NaN, double.PositiveInfinity })

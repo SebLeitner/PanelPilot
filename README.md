@@ -4,6 +4,14 @@
 
 PanelPilot öffnet deine Webpanels in Firefox im Vollbild. Oben bleibt eine schmale Leiste mit den Namen aus deiner Konfiguration. Tippe auf einen Namen, um das Panel zu wechseln. Die übrigen Seiten bleiben geöffnet. Es gibt keine Adressleiste, Suche oder Schaltfläche für neue Tabs.
 
+## PanelPilot 0.5.0 · Flugplanung
+
+PanelPilot schließen und die neue PanelPilot.exe im bisherigen Programmordner einsetzen. Die eigene panels.json und das Firefox-Profil bleiben erhalten. WorldTourPilot kann im Modus strict bleiben. Fehlt das SimBrief-Panel oder ist es zu eng eingeschränkt, einmal SimBrief-einrichten.cmd im selben Ordner ausführen und PanelPilot neu starten. Vor dem ersten Planen bei SimBrief anmelden.
+
+Bei „In SimBrief planen“ wechselt PanelPilot zum ersten passenden SimBrief-Panel. Die Adresse einschließlich Flugzeugprofil, Kennung, Treibstoff und gegebenenfalls Start und Ziel bleibt erhalten. Das gilt auch für freie Flüge. Über die Leiste kommst du zur bisherigen Etappe zurück. Ein neuer Planungslink ersetzt die aktuelle Seite im SimBrief-Panel. Sichere offene Änderungen dort vorher.
+
+Die Weiterleitung gilt für direkt angeklickte HTTPS-Links auf dispatch.simbrief.com/options/custom sowie neue Fenster für charts.navigraph.com mit passendem Charts-Panel. Panelnamen sind frei wählbar. Das Ziel muss den Link nach seinen eigenen Regeln erlauben. Ist noch ein Anmeldefenster offen, wird es zuerst aktiviert. Nach der Anmeldung den Planungslink erneut anklicken.
+
 ## In einer Minute ausprobieren
 
 1. Installiere die aktuelle [Desktopversion von Mozilla Firefox](https://www.mozilla.org/de/firefox/new/) unter Windows 10 oder 11 (x64).
