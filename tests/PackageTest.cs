@@ -144,6 +144,26 @@ internal static class PackageTest
                 Console.WriteLine($"At {inside} root={GetAncestor(WindowFromPoint(inside), 2)} bar={bar} browser={kiosk} fg={GetForegroundWindow()}");
                 check(visible, "toolbar remains clickable above Firefox");
 
+                using (var other = new Form { Text = "Remote focus test" })
+                {
+                    other.Show();
+                    other.Activate();
+                    check(Eventually(() => GetForegroundWindow() == other.Handle), "external app active");
+                    void Remote(string file, string args, string expected)
+                    {
+                        using var proc = Process.Start(new ProcessStartInfo(Path.Combine(output, file), args)
+                            { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true })!;
+                        check(Eventually(() => proc.HasExited) && proc.ExitCode == 0 &&
+                            proc.StandardOutput.ReadToEnd().Contains(expected), "remote " + file + " " + args);
+                    }
+                    Remote("PanelPilotCtl.exe", "select 2", "\"active\":2");
+                    Remote(@"Tasten\01 Borduhr.exe", "", "");
+                    Remote("PanelPilotCtl.exe", "status", "\"active\":1");
+                    check(Eventually(() => GetForegroundWindow() == other.Handle), "remote preserves foreground");
+                    SetForegroundWindow(kiosk);
+                    check(Eventually(() => GetForegroundWindow() == kiosk), "back to kiosk");
+                }
+
                 // Match SimulatorSeatControl: restore the root, then activate the last popup.
                 for (int pass = 1; pass <= 3; pass++)
                 {
