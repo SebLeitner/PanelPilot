@@ -4,6 +4,10 @@
 
 PanelPilot öffnet deine Webpanels in Firefox im Vollbild. Oben bleibt eine schmale Leiste mit den Namen aus deiner Konfiguration. Tippe auf einen Namen, um das Panel zu wechseln. Die übrigen Seiten bleiben geöffnet. Es gibt keine Adressleiste, Suche oder Schaltfläche für neue Tabs.
 
+## Fernsteuerung ab 0.5.0
+
+Mit `PanelPilotCtl.exe list` die Tabs auflisten und mit `PanelPilotCtl.exe select 2` den zweiten Tab wählen. Im Stream Deck die alten Starter durch die EXE-Dateien aus **Tasten** ersetzen. [Anleitung und Schnittstelle für eigene Programme](Fernsteuerung.md)
+
 ## In einer Minute ausprobieren
 
 1. Installiere die aktuelle [Desktopversion von Mozilla Firefox](https://www.mozilla.org/de/firefox/new/) unter Windows 10 oder 11 (x64).

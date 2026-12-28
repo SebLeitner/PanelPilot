@@ -48,6 +48,19 @@ internal static class Tests
     static void Unit()
     {
         NavigationTests.CheckRules(Check);
+        int selected = 0;
+        using (var remote = new PanelRemote(["Clock", "My Panel", "Clock"], () => selected,
+            i => { selected = i; return Task.CompletedTask; }, "PanelPilot.Test." + Guid.NewGuid()))
+        {
+            string Send(string line) => remote.ExecuteAsync(line).GetAwaiter().GetResult();
+            Check(Send("previous").Contains("\"active\":3"), "wrap previous");
+            Check(Send("next").Contains("\"active\":1"), "wrap next");
+            Check(Send("name my panel").Contains("\"active\":2"), "name with spaces");
+            Check(Send("select 0").Contains("invalid_index") && Send("select 4").Contains("invalid_index") &&
+                Send("name Clock").Contains("ambiguous_name") && Send("name abc").Contains("unknown_name") &&
+                Send("open https://example.com").Contains("unknown_command") && selected == 1, "reject invalid requests");
+            Check(Send("list").Contains("My Panel") && selected == 1, "list without switching");
+        }
         Check(ClockReading.FromSeconds(86400, 0) is { Utc: "00:00:00", Local: "00:00:00" }, "clock midnight");
         Check(ClockReading.FromSeconds(86399.99, 3600.1) is { Utc: "23:59:59", Local: "01:00:00" }, "seconds and time zone rollover");
         foreach (double value in new[] { -1d, 86401d, double.NaN, double.PositiveInfinity })

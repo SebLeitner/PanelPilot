@@ -36,6 +36,8 @@ internal static class Program
             using var clock = new ClockFeed(host, session, config);
             using var bar = new PanelBar(host, session, config);
             bar.ShowAboveFirefox();
+            using var remote = new PanelRemote(config.Panels.Select(p => p.Name).ToArray(),
+                () => session.Active, bar.SelectRemoteAsync);
             Application.Run(bar);
             if (session.Error is not null) throw session.Error;
             if (host.Client.Reader.IsFaulted && !session.Closed)

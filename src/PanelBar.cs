@@ -139,6 +139,23 @@ internal sealed class PanelBar : Form
         }
     }
 
+    // The pipe runs off the UI thread. Never activate the toolbar to select a tab.
+    internal Task SelectRemoteAsync(int index) => InvokeAsync(async (CancellationToken token) =>
+    {
+        if (!Enabled || session.Closed) throw new InvalidOperationException();
+        var previous = GetForegroundWindow();
+        try { await session.SelectAsync(index); }
+        finally
+        {
+            // Firefox may raise its kiosk on browsingContext.activate. Respect a
+            // third window if the user has since changed the foreground app.
+            if (previous != IntPtr.Zero && previous != host.Window && previous != Handle &&
+                GetForegroundWindow() == host.Window && !IsIconic(previous))
+                SetForegroundWindow(previous);
+            if (!IsDisposed) RefreshPanels();
+        }
+    });
+
     async Task ExecuteAsync(Func<Task> action)
     {
         try
