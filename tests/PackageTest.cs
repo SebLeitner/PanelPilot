@@ -90,13 +90,15 @@ internal static class PackageTest
             setup.Refresh();
             Console.WriteLine($"Setup window: {setup.MainWindowTitle}, finished: {setup.HasExited}");
             check(written, "setup persisted changes before confirmation");
+            // The backup appears before the writer has closed panels.json.
+            check(Eventually(() => Reply($"PanelPilot · {name} eingerichtet", false)), "packaged setup confirms success");
+            check(setup.WaitForExit(5000) && setup.ExitCode == 0, "packaged setup exits on dismissal");
             var result = PanelPilot.Configuration.Parse(File.ReadAllText(path));
             check(result.PersistSession && result.PasswordManager == charts && result.AutoFillPasswords == charts &&
                 result.Panels.Length == (charts ? 4 : 3) && result.Panels[^1].Mode == "domain" &&
                 File.ReadAllText(Directory.GetFiles(folder, "panels.json.*.bak").Except(backups).Single()) == original,
                 $"packaged setup adds {name} and keeps a backup");
-            check(Eventually(() => Reply($"PanelPilot · {name} eingerichtet", false)), "packaged setup confirms success");
-            check(setup.WaitForExit(5000) && setup.ExitCode == 0, "packaged setup exits on dismissal");
+
         }
         finally
         {
@@ -157,6 +159,7 @@ internal static class PackageTest
                             proc.StandardOutput.ReadToEnd().Contains(expected), "remote " + file + " " + args);
                     }
                     Remote("PanelPilotCtl.exe", "select 2", "\"active\":2");
+                    check(Eventually(() => GetForegroundWindow() == other.Handle), "CLI preserves foreground");
                     Remote(@"Tasten\01 Borduhr.exe", "", "");
                     Remote("PanelPilotCtl.exe", "status", "\"active\":1");
                     check(Eventually(() => GetForegroundWindow() == other.Handle), "remote preserves foreground");
